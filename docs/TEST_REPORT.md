@@ -25,19 +25,21 @@
 | **TC-11** | AI Auth, Empty History, Failure 503 & Per-User 429 | Mocked Gemini client (`unittest.mock`) + isolated DB | Unauthenticated (`401`), owner (`403`), 0-order customer (`200`, `orders_analyzed=0`), provider exception (`503`), Cust1 hits 10/hr -> 11th returns `429` + `Retry-After`, Cust2 still `200` | Auth, failure handling, isolation, and independent 429 quotas verified | Exact match | **Passed** | `test_11_ai_auth_isolation_failure_handling_and_rate_limits` | None |
 | **TC-12** | AI Recommender Veg Filter & Guest Rate Limit | Mocked Gemini client | Verify `_is_non_veg_dish` excludes chicken burgers/momos; send 10 `/ai/recommend` requests -> 11th returns `429` + `Retry-After` | Non-veg dishes filtered out across all restaurants; 11th returns `429` | Exact match | **Passed** | `test_12_ai_recommend_veg_filter_and_rate_limit` | Hardened in Stage 2 |
 | **TC-13** | SQL Injection & Input Validation Safety | Seeded test DB | Send `' OR '1'='1'; DROP TABLE users;--` to `/restaurants?search=` and SQLi string to `/auth/login` | Parameterized SQL returns 0 matches safely; `users` table intact; login rejects `422`/`401` | Exact match | **Passed** | `test_13_sql_injection_and_input_validation_safety` | None |
-| **TC-14** | Live Supabase + Gemini E2E & Rate Limit (Stage 3) | Live `backend/.env` | Full 7-step E2E lifecycle + live `gemini-3.5-flash` + 11th `429` against Supabase PostgreSQL 17.12 | All E2E steps `200`/`201`/`400` as expected; 11th AI `429` | Passed (`e2e_stage3_supabase.py`) | **Passed** | Stage 3 log (`task-311`) | None |
-| **TC-15** | Frontend TypeScript & Vite Production Build | `npm install` complete | Run `tsc --noEmit` and `vite build` after Stage 4 | `0` TS errors; bundle builds cleanly | `0` errors; `dist/` built in 1.98s | **Passed** | `task-353` output | None |
-| **TC-16** | Live Chrome Browser UI & Responsive Checks (375–1440px) | Chrome remote debugging | Open app in Chrome across 375px, 768px, 1024px, 1440px; verify forms, buttons, console, overflow | Zero console errors or layout overflow | Chrome DevTools failed to connect (`DevToolsActivePort ENOENT`) | **Blocked** | Browser subagent error | Enable `chrome://inspect/#remote-debugging` before live browser screenshots |
+| **TC-14** | Render `DATABASE_URL` Normalization | Invalid quote/prefix/pgbouncer URI variants | Normalize quoted, `DATABASE_URL=`, `psql `, and `?pgbouncer=true` Supabase strings via `Settings.normalized_database_url` | All parse cleanly as `postgresql+psycopg2` with `sslmode=require` and no `pgbouncer` | Exact match | **Passed** | `test_14_database_url_normalization_handles_render_paste_formats` | Fixed in `backend/app/core/config.py` |
+| **TC-15** | Live Supabase + Gemini E2E & Rate Limit (Stage 3) | Live `backend/.env` | Full 7-step E2E lifecycle + live `gemini-3.5-flash` + 11th `429` against Supabase PostgreSQL 17.12 | All E2E steps `200`/`201`/`400` as expected; 11th AI `429` | Passed (`e2e_stage3_supabase.py`) | **Passed** | Stage 3 log (`task-311`) | None |
+| **TC-16** | Live Vercel + Render Production Smoke Tests | Deployed Vercel + Render + CORS | Verify Vercel HTML/JS, Render `/health` & `/docs`, CORS preflight, all 3 logins, registration, order lifecycle, review, refund, ledger, Gemini AI | All 6 production smoke checks passed (`200`/`201`) | Passed (`prod_smoke_test.py` & `final_audit_verify.py`) | **Passed** | Stage 5 log (`task-466`) | None |
+| **TC-17** | Frontend TypeScript & Vite Production Build | `npm install` complete | Run `tsc --noEmit` and `vite build` | `0` TS errors; bundle builds cleanly | `0` errors; `dist/` built cleanly | **Passed** | `task-383` output | None |
+| **TC-18** | Live Chrome Browser UI & Responsive Checks (375–1440px) | Chrome remote debugging | Open app in Chrome across 375px, 768px, 1024px, 1440px; verify forms, buttons, console, overflow | Zero console errors or layout overflow | Chrome DevTools failed to connect (`DevToolsActivePort ENOENT`) | **Blocked** | Browser subagent error | Enable `chrome://inspect/#remote-debugging` for manual/automated visual check |
 
 ---
 
 ## 2. Summary Metrics
 
-- **Total Test Cases Tracked:** 16 (13 automated pytest suites + 1 live Supabase/Gemini E2E + 1 frontend lint/build + 1 Chrome browser UI/responsive suite)
-- **Passed:** **15** (13/13 `pytest` in `13.55s` + live Supabase/Gemini E2E + `tsc --noEmit` & `vite build`)
+- **Total Test Cases Tracked:** 18 (14 automated pytest suites + 1 local Supabase/Gemini E2E + 1 live Vercel/Render production smoke suite + 1 frontend lint/build + 1 Chrome browser UI/responsive suite)
+- **Passed:** **17** (14/14 `pytest` in `31.66s` + live Supabase/Gemini E2E + live Vercel/Render smoke tests + `tsc --noEmit` & `vite build`)
 - **Failed:** **0**
 - **Blocked:** **1** (Live Chrome DevTools browser & responsive layout inspection — `DevToolsActivePort ENOENT`)
-- **Not Executed:** **0** (all planned automated backend/security/build checks were executed)
+- **Not Executed:** **0** (all planned automated backend/security/build/production smoke checks were executed)
 
 ---
 
