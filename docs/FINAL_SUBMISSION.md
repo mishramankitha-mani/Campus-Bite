@@ -2,7 +2,7 @@
 
 **Author:** Mani Mishra  
 **Submission Date:** 2026-12-12  
-**Overall Readiness Status:** **READY FOR SUBMISSION** *(live deployed, full-stack integrated, tested locally and in production; only optional demo video recording and browser screenshots remain for the student)*
+**Overall Readiness Status:** **CONDITIONALLY READY** *(all backend APIs, Supabase PostgreSQL, Gemini AI, automated `pytest` checks, and live Vercel/Render deployments are verified passing; hosted demo video URL, explicit manual interactive browser sign-off, and 5 optional screenshot views remain pending)*
 
 ---
 
@@ -12,7 +12,7 @@
 - **Live Frontend URL (Vercel):** https://campus-bite-teal-theta.vercel.app
 - **Live Backend URL (Render):** https://campus-bite-l1nk.onrender.com
 - **Live Swagger API Docs URL:** https://campus-bite-l1nk.onrender.com/docs
-- **Demo Video URL:** `[PENDING_RECORDING — 7–10 min walkthrough script ready at docs/DEMO_VIDEO_SCRIPT.md]`
+- **Demo Video URL:** `[PENDING_UPLOAD_URL — local recording exists at screenshots/Campus Bite .mp4 (277 MB, excluded from Git due to 100 MB limit); upload to Drive/YouTube/Loom; script ready at docs/DEMO_VIDEO_SCRIPT.md]`
 
 ### Demo Account Information (Isolated Demo Environment)
 | Role | Email | Password |
@@ -31,7 +31,7 @@
   - **Partially implemented:** 1 / 26 (**3.8%** — `REQ-001`: React + Vite + TypeScript SPA equivalent instead of 8 separate Vanilla HTML/JS files, preserved to protect UI quality and meet deadline)
 - **Test Status:**
   - **Passed:** **15 / 26** requirements (`REQ-011`–`REQ-024`, `REQ-026`) directly verified via automated `pytest` (`14/14`), live Supabase/Gemini E2E, and live Vercel + Render production smoke tests
-  - **Blocked (Automated Chrome UI):** **10 / 26** requirements (`REQ-002`–`REQ-010`, `REQ-025`) verified via TypeScript (`tsc --noEmit`), Vite build, HTTP probes, and live Vercel deployment (`200 OK`), while interactive Chrome DevTools automation was blocked locally by `DevToolsActivePort ENOENT` (Chrome remote debugging not enabled)
+  - **Blocked (Automated Chrome UI):** **10 / 26** requirements (`REQ-002`–`REQ-010`, `REQ-025`) verified via TypeScript (`tsc --noEmit`), Vite build, HTTP probes, live Vercel deployment (`200 OK`), and `16` live UI PNG screenshots covering 7 categories in `screenshots/`, while interactive Chrome DevTools automation remains blocked (`DevToolsActivePort ENOENT`) and full manual scenario sign-off is pending
   - **Not tested:** **1 / 26** (`REQ-001` — React/Vite SPA vs. 8 separate Vanilla HTML/JS pages)
 
 ---
@@ -40,7 +40,7 @@
 
 ### A. Automated Backend Security & QA Suite (`backend/tests/test_api.py` — Isolated SQLite Test DB)
 - **Command:** `.venv\Scripts\python.exe -m pytest -v`
-- **Result:** **14 passed, 0 failed** (`26.77s`)
+- **Result:** **14 passed, 0 failed** (`35.37s`)
 - **Covered:** `/health` & `/docs`, customer registration & privilege-escalation prevention, duplicate email (`409`), wrong credentials (`401`), tampered/expired/wrong-type JWT (`401`), refresh rotation & logout revocation, 13 RBAC/cross-user IDOR checks (`403`), empty/invalid/mixed-restaurant checkout rollback, client price tampering immunity, invalid state transitions, historical price/name snapshot preservation after edit/soft-delete, review & refund rejection/approval/duplicate rules, `javascript:` URL XSS rejection (`422`), SQL injection safety, AI auth/isolation/503 failure/429 rate limits, and Render `DATABASE_URL` normalization.
 
 ### B. Frontend Build & Type Safety
@@ -65,8 +65,8 @@
 3. **Simulated Payments:** Uses `payment_ledger` rather than a live payment gateway.
 4. **Render Free Tier Cold Starts:** Initial request after ~15 minutes idle may take 30–50s while Render wakes the instance.
 5. **Remaining Student Deliverables:**
-   - Record the 7–10 minute demo video using [docs/DEMO_VIDEO_SCRIPT.md](file:///c:/Users/PC/Desktop/project/campus-byte%20AI/docs/DEMO_VIDEO_SCRIPT.md) and paste the video URL into `README.md`.
-   - Optionally capture UI & Swagger screenshots into `screenshots/` (or enable `chrome://inspect/#remote-debugging` in Chrome).
+   - Upload the local demo video (`screenshots/Campus Bite .mp4`, 277 MB, excluded from Git) to Google Drive / YouTube / Loom and insert the public URL in `README.md` (script in [docs/DEMO_VIDEO_SCRIPT.md](file:///c:/Users/PC/Desktop/project/campus-byte%20AI/docs/DEMO_VIDEO_SCRIPT.md)).
+   - `16` live UI screenshots are committed in `screenshots/` (7 of 12 categories covered); 5 categories remain uncaptured (AI Order Summary output, AI Personalized Insights output, Swagger `/docs`, Supabase Database tables, Mobile `375px` view), and explicit manual browser QA sign-off is pending.
 
 ---
 

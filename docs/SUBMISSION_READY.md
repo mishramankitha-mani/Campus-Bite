@@ -60,7 +60,7 @@ https://campus-bite-l1nk.onrender.com/health
   - **Not Tested:** 1 (`REQ-001` Vanilla JS alternative)
 
 ## 14. Actual Test Results
-- **Backend Automated QA & Security Suite (`backend/tests/test_api.py`):** **14 / 14 Passed**, 0 Failed (`31.66s` on isolated `test_campus_byte.db`)
+- **Backend Automated QA & Security Suite (`backend/tests/test_api.py`):** **14 / 14 Passed**, 0 Failed (`35.37s` on isolated `test_campus_byte.db`)
 - **Frontend Build & Type Safety:** `tsc --noEmit` (**0 errors**), `vite build` (**Passed**)
 - **Local Live E2E (Supabase PostgreSQL 17.12 + Gemini `gemini-3.5-flash`):** **Passed** (CORS, registration, refresh rotation, address edit, cancel + refund, full lifecycle, review, refund approval, payment ledger, Gemini summary & insights, 11th-request `HTTP 429` + `Retry-After`)
 - **Live Production Smoke Tests (`https://campus-bite-teal-theta.vercel.app` + `https://campus-bite-l1nk.onrender.com`):** **Passed** (Vercel `200 OK`, Render `/health` `200 OK`, `/docs` `200 OK`, CORS preflight `200 OK`, all 3 demo logins `200 OK`, customer registration `201`, full lifecycle + review + refund + ledger `200`/`201`, Gemini `summary` + `insights` `200 OK`)
@@ -85,22 +85,26 @@ Because automated Chrome DevTools inspection hit `DevToolsActivePort ENOENT`, ma
 - [ ] Sign in as `delivery@campus.demo`, verify **Active Deliveries** (`Out for Delivery -> Complete Delivery`) and **Completed History**.
 - [ ] Sign back in as Customer, submit a **Review**, **Request Refund**, approve it as Owner, verify **Payment Ledger**, and click **Generate Order Summary** & **Generate Personalized Insights**.
 
-## 18. Screenshots Required
-Capture and save screenshots from your live Vercel & Swagger URLs into `screenshots/`:
-- Homepage (`homepage.png`)
-- Login / Registration Modal (`login.png`)
-- Restaurant Menu (`menu.png`)
-- Shopping Cart Drawer (`cart.png`)
-- Customer Dashboard (`customer_dashboard.png`)
-- Owner Dashboard (`owner_dashboard.png`)
-- Delivery Partner Dashboard (`delivery_dashboard.png`)
-- AI Order Summary & Personalized Insights (`ai_summary_insights.png`)
-- Swagger UI (`https://campus-bite-l1nk.onrender.com/docs`) (`swagger.png`)
-- Mobile Responsive Layout (`375px`) (`mobile_layout.png`)
+## 18. Screenshots Status (`screenshots/`)
+**Verified Present (`16` PNGs covering `7` of `12` categories, zero exposed secrets):**
+- Homepage (`Screenshot 2026-12-12 223642.png`, `223656.png`)
+- Login / Registration Modal (`Screenshot 2026-12-12 224242.png`)
+- Restaurant Menu (`Screenshot 2026-12-12 224311.png`)
+- Shopping Cart Drawer & Order Confirmed (`Screenshot 2026-12-12 224337.png`, `224351.png`)
+- Customer Dashboard & Refund Flow (`Screenshot 2026-12-12 224426.png`, `224720.png`, `224758.png`, `224813.png`)
+- Owner Dashboard (`Screenshot 2026-12-12 224512.png`, `224528.png`, `224544.png`, `224606.png`)
+- Delivery Partner Dashboard (`Screenshot 2026-12-12 224635.png`, `224648.png`)
 
-## 19. Demo Video Link Placeholder
-- **Demo Video URL:** `[PENDING_RECORDING]`  
-  *(Use the 7–10 minute walkthrough script at [docs/DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md).)*
+**Missing Categories (`5` of `12` not yet captured):**
+- AI Order Summary output
+- AI Personalized Insights output
+- Swagger UI (`https://campus-bite-l1nk.onrender.com/docs`)
+- Supabase Database tables
+- Mobile Responsive Layout (`375px`)
+
+## 19. Demo Video Link Status
+- **Demo Video URL:** `[PENDING_UPLOAD_URL]`  
+  *(Local recording `screenshots/Campus Bite .mp4` (277 MB) exists locally and is excluded by `.gitignore` due to GitHub's 100 MB limit; upload to Google Drive / YouTube / Loom and insert URL. Script: [docs/DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md).)*
 
 ## 20. Final Submission Readiness
-**CONDITIONALLY READY** — All backend, database, security, Gemini AI, automated tests (`14/14` pytest), GitHub repository, Render backend, Vercel frontend, production CORS, and live production smoke tests are **complete and verified passing**. Final submission only awaits your brief manual browser walkthrough/screenshots (`screenshots/`) and recording your demo video (`[PENDING_RECORDING]`).
+**CONDITIONALLY READY** — All backend, database, security, Gemini AI, automated tests (`14/14` pytest), GitHub repository, Render backend, Vercel frontend, production CORS, live production smoke tests, and `16` live UI PNG screenshots are **complete and verified**. Final closure still notes: (1) interactive Chrome automation blocked (`DevToolsActivePort ENOENT`) with explicit manual test sign-off not yet recorded, (2) 5 optional screenshot categories uncaptured, and (3) hosted demo video URL pending upload (`[PENDING_UPLOAD_URL]`).

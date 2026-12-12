@@ -36,7 +36,7 @@
 ## 2. Summary Metrics
 
 - **Total Test Cases Tracked:** 18 (14 automated pytest suites + 1 local Supabase/Gemini E2E + 1 live Vercel/Render production smoke suite + 1 frontend lint/build + 1 Chrome browser UI/responsive suite)
-- **Passed:** **17** (14/14 `pytest` in `31.66s` + live Supabase/Gemini E2E + live Vercel/Render smoke tests + `tsc --noEmit` & `vite build`)
+- **Passed:** **17** (`14/14` `pytest` in `35.37s` + live Supabase/Gemini E2E + live Vercel/Render smoke tests + `tsc --noEmit` & `vite build`)
 - **Failed:** **0**
 - **Blocked:** **1** (Live Chrome DevTools browser & responsive layout inspection — `DevToolsActivePort ENOENT`)
 - **Not Executed:** **0** (all planned automated backend/security/build/production smoke checks were executed)
@@ -58,4 +58,13 @@
 
 ### Remaining Defects / Blockers
 - **Critical Defects:** **0** remaining in backend API, database schema, authentication, checkout, AI, or TypeScript build.
-- **Verification Gap:** Live interactive Chrome rendering & responsive screenshots (`375px`, `768px`, `1024px`, `1440px`) remain **Blocked** until Chrome remote debugging is enabled on your machine (`chrome://inspect/#remote-debugging`).
+- **Verification Gap:** Live interactive Chrome rendering & responsive checks (`375px`, `768px`, `1024px`, `1440px`) remain **Blocked** until Chrome remote debugging is enabled (`chrome://inspect/#remote-debugging`).
+
+---
+
+## 4. Manual Browser Testing & Screenshot Reconciliation (Final Closure)
+
+- **Distinction Between Automated and Manual Verification:** Chrome DevTools automation (`TC-18`) remains **Blocked** (`DevToolsActivePort ENOENT`), and explicit pass/fail sign-off for each manual browser scenario was not submitted by the student. Therefore, the 10 UI requirement tests in `docs/REQUIREMENT_MATRIX.md` remain **Blocked** (never marked passed without direct verification).
+- **Verified Visual Screenshot Evidence (`screenshots/`, 16 PNGs, zero leaked secrets):**
+  - **Covered (7 of 12 categories):** Homepage (`223642`, `223656`), Login (`224242`), Restaurant Menu (`224311`), Shopping Cart & Order Confirmation (`224337`, `224351`), Customer Dashboard & Refund Flow (`224426`, `224720`, `224758`, `224813`), Restaurant Owner Dashboard (`224512`, `224528`, `224544`, `224606`), and Delivery Partner Dashboard (`224635`, `224648`).
+  - **Uncaptured (5 of 12 categories):** AI Order Summary output, AI Personalized Insights output, Swagger UI (`/docs`), Supabase Database tables, and Mobile Responsive (`375px`) view.

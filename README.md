@@ -5,7 +5,7 @@
 **Live Backend API (Render):** https://campus-bite-l1nk.onrender.com  
 **Interactive API Docs (Swagger UI):** https://campus-bite-l1nk.onrender.com/docs  
 **GitHub Repository:** https://github.com/mishramankitha-mani/Campus-Bite  
-**Demo Video:** `[PENDING_RECORDING — script available at docs/DEMO_VIDEO_SCRIPT.md]`
+**Demo Video:** `[PENDING_UPLOAD_URL — local video screenshots/Campus Bite .mp4 (277 MB) excluded via .gitignore; script at docs/DEMO_VIDEO_SCRIPT.md]`
 
 ---
 
@@ -232,14 +232,39 @@ cd backend
 
 ## 13. Test Results & Verification Summary
 
-- **Automated Backend Security & QA Suite (`pytest`):** **14 / 14 passed** on isolated test DB (`test_campus_byte.db`) covering auth, JWT tampering/expiry/rotation, RBAC, 13 IDOR checks, checkout rollback, price tampering prevention, state machine guards, snapshot preservation, reviews, refunds, SQL injection safety, Render URL normalization, and AI 429 rate limiting. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+- **Automated Backend Security & QA Suite (`pytest`):** **14 / 14 passed in 35.37s** on isolated test DB (`test_campus_byte.db`) covering auth, JWT tampering/expiry/rotation, RBAC, 13 IDOR checks, checkout rollback, price tampering prevention, state machine guards, snapshot preservation, reviews, refunds, SQL injection safety, Render URL normalization, and AI 429 rate limiting. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 - **Frontend Checks:** `tsc --noEmit` (`0` errors) and `vite build` (`dist/` built cleanly).
-- **Live Production Smoke Tests (Vercel + Render + Supabase + Gemini):** Verified `200 OK` on Vercel, `/health` (`database: connected`, `postgresql`, `ai_configured: true`), `/docs`, production CORS (`https://campus-bite-teal-theta.vercel.app`), all 3 demo logins, customer registration, full order lifecycle, review, refund approval, payment ledger, and live Gemini `summary` + `insights`.
-- **Screenshots:** `[PENDING_CHROME_CAPTURE — live Chrome DevTools automation was blocked locally by DevToolsActivePort ENOENT; live UI verified via production deployment]`.
+- **Live Production Smoke Tests (Vercel + Render + Supabase + Gemini):** Verified `200 OK` on Vercel, `/health` (`database: connected`, `postgresql`, `ai_configured: true`, `gemini-3.5-flash`), `/docs`, production CORS (`https://campus-bite-teal-theta.vercel.app`), all 3 demo logins, customer registration, full order lifecycle, review, refund approval, payment ledger, and live Gemini `summary` + `insights`.
+- **Browser UI & Screenshots:** Automated Chrome DevTools check remains **Blocked** (`DevToolsActivePort ENOENT`), and full interactive manual sign-off is pending. `16` live UI PNG screenshots are verified in `screenshots/` (covering 7 of 12 categories, zero exposed secrets); 5 visual categories remain uncaptured (AI order summary, AI personalized insights, Swagger `/docs`, Supabase database tables, Mobile `375px`).
 
 ---
 
-## 14. Known Limitations & Future Enhancements
+## 14. Screenshots (Live Production Capture)
+
+| Screen | Capture File |
+| :--- | :--- |
+| **Homepage (Hero & Featured)** | [Screenshot 2026-12-12 223642.png](screenshots/Screenshot%202026-12-12%20223642.png) |
+| **Homepage (All 8 Restaurants)** | [Screenshot 2026-12-12 223656.png](screenshots/Screenshot%202026-12-12%20223656.png) |
+| **Login & Demo Accounts Modal** | [Screenshot 2026-12-12 224242.png](screenshots/Screenshot%202026-12-12%20224242.png) |
+| **Restaurant Menu (Pizza Point)** | [Screenshot 2026-12-12 224311.png](screenshots/Screenshot%202026-12-12%20224311.png) |
+| **Shopping Cart Drawer** | [Screenshot 2026-12-12 224337.png](screenshots/Screenshot%202026-12-12%20224337.png) |
+| **Order Confirmed (Simulated Payment)** | [Screenshot 2026-12-12 224351.png](screenshots/Screenshot%202026-12-12%20224351.png) |
+| **Customer Dashboard (`My Orders`)** | [Screenshot 2026-12-12 224426.png](screenshots/Screenshot%202026-12-12%20224426.png) |
+| **Owner Order Queue (`Accept`)** | [Screenshot 2026-12-12 224512.png](screenshots/Screenshot%202026-12-12%20224512.png) |
+| **Owner Order Queue (`Preparing`)** | [Screenshot 2026-12-12 224528.png](screenshots/Screenshot%202026-12-12%20224528.png) |
+| **Owner Order Queue (`Ready`)** | [Screenshot 2026-12-12 224544.png](screenshots/Screenshot%202026-12-12%20224544.png) |
+| **Owner Delivery Assignment** | [Screenshot 2026-12-12 224606.png](screenshots/Screenshot%202026-12-12%20224606.png) |
+| **Delivery Partner (`Out for Delivery`)** | [Screenshot 2026-12-12 224635.png](screenshots/Screenshot%202026-12-12%20224635.png) |
+| **Delivery Partner (`Complete Delivery`)** | [Screenshot 2026-12-12 224648.png](screenshots/Screenshot%202026-12-12%20224648.png) |
+| **Customer Delivered + Review/Refund** | [Screenshot 2026-12-12 224720.png](screenshots/Screenshot%202026-12-12%20224720.png) |
+| **Customer Refund Request Form** | [Screenshot 2026-12-12 224758.png](screenshots/Screenshot%202026-12-12%20224758.png) |
+| **Customer Refund Submitted** | [Screenshot 2026-12-12 224813.png](screenshots/Screenshot%202026-12-12%20224813.png) |
+
+> **Uncaptured Screenshot Categories (5 of 12):** AI Order Summary output, AI Personalized Insights output, Swagger UI (`/docs`), Supabase Database tables, and Mobile Responsive (`375px`) view are not yet present in `screenshots/`. The local screen recording (`screenshots/Campus Bite .mp4`, ~277 MB) is excluded via `.gitignore` (GitHub 100 MB limit) and awaits a hosted link.
+
+---
+
+## 15. Known Limitations & Future Enhancements
 
 ### Known Limitations
 - **Frontend Framework:** Built with React + Vite + TypeScript rather than 8 separate Vanilla HTML/CSS/JS files.

@@ -1,7 +1,7 @@
 # Campus Byte — Stage 5 Predeployment & Deployment Checklist
 
 **Date:** 2026-12-12  
-**Repository Target:** `https://github.com/mishramankitha-mani/Campus-Bite` (`main` branch pushed: commit `a4a1f8e`)  
+**Repository Target:** `https://github.com/mishramankitha-mani/Campus-Bite` (`main` branch connected & synchronized)  
 **Backend Target (Render):** `https://campus-bite-l1nk.onrender.com` (Verified `200 OK`!)  
 **Swagger Docs URL:** `https://campus-bite-l1nk.onrender.com/docs` (Verified `200 OK`!)  
 **Frontend Target (Vercel):** `https://campus-bite-teal-theta.vercel.app` (Verified `200 OK`!)  
@@ -17,26 +17,23 @@
 | **Supabase PostgreSQL Connectivity** | Passed | `PostgreSQL 17.12`, 10 tables created non-destructively, 8 restaurants & 3 roles seeded idempotently |
 | **Swagger & ReDoc** | Passed | `GET /docs` (`swagger_ui=True`), `GET /redoc`, `GET /openapi.json` (`32` paths) |
 | **Gemini AI Configuration** | Passed | `ai_configured: true`, `gemini_model: gemini-3.5-flash`, live `POST /ai/orders` & `429` rate limit verified |
-| **Backend Automated Tests (`pytest`)** | Passed | `13 passed in 13.81s` on isolated `test_campus_byte.db` |
-| **Frontend Type Check & Build** | Passed | `tsc --noEmit` (`0` errors), `vite build` (`1.15s` -> `dist/`) |
+| **Backend Automated Tests (`pytest`)** | Passed | `14 passed in 35.37s` on isolated `test_campus_byte.db` |
+| **Frontend Type Check & Build** | Passed | `tsc --noEmit` (`0` errors), `vite build` (`dist/`) |
 | **Detected Build/Start Commands** | Verified | Frontend: `npm run build` (`dist/`); Dev: `vite --port 5173`; Backend: `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| **`.gitignore` & Secret Hygiene** | Passed | `.env`, `backend/.env`, `*.db`, `.venv/`, `backend/.venv/`, `node_modules/`, `.aistudio/`, `public/assets/aistudio/` excluded; `git ls-files` contains zero secrets |
-| **External CLIs (`gh`, `vercel`, `render`)** | Not Installed | No Git remote configured yet; external account logins unavailable in this environment |
+| **`.gitignore` & Secret Hygiene** | Passed | `.env`, `backend/.env`, `*.db`, `.venv/`, `backend/.venv/`, `node_modules/`, `.aistudio/`, `public/assets/aistudio/`, `*.mp4` excluded; `git ls-files` contains zero secrets |
+| **GitHub Repository (`origin`)** | Passed | Connected to `https://github.com/mishramankitha-mani/Campus-Bite.git` (`main`); pushed cleanly |
 
 ---
 
-## 2. Step-by-Step GitHub Push Instructions (Requires Your Approval & Repo URL)
+## 2. GitHub Synchronization Commands (Windows PowerShell / CMD)
 
-1. Create a new empty repository named **`Campus-Byte`** on GitHub (do **not** initialize with README or `.gitignore` since they already exist locally).
-2. Review `git status` locally in **Windows CMD** or **PowerShell** to confirm `.env` and `backend/.env` are NOT listed:
+1. Confirm working tree hygiene before committing (confirm `.env`, `backend/.env`, `*.db`, `.venv/`, `node_modules/`, and `*.mp4` are excluded):
    ```cmd
    git status
    ```
-3. Add your GitHub remote and push `master` (or rename branch to `main` first):
+2. Commit and push updates to `origin/main` (note: on Windows networks where Schannel fails TLS trust check, OpenSSL backend avoids bypassing SSL verification):
    ```cmd
-   git branch -M main
-   git remote add origin https://github.com/<YOUR-USERNAME>/Campus-Byte.git
-   git push -u origin main
+   git -c http.sslBackend=openssl push origin main
    ```
 
 ---
@@ -112,4 +109,4 @@ Once both services are live, run every check below (either in browser or let me 
 - **Render Backend URL:** `https://campus-bite-l1nk.onrender.com` (Live & verified `200 OK`)
 - **Swagger Docs URL:** `https://campus-bite-l1nk.onrender.com/docs` (Live & verified `200 OK`)
 - **Vercel Frontend URL:** `https://campus-bite-teal-theta.vercel.app` (Live & verified `200 OK` + CORS verified)
-- **Remaining Blockers:** None for production deployment! *(Optional: capture visual browser screenshots into `screenshots/` by enabling `chrome://inspect/#remote-debugging` or taking manual screenshots.)*
+- **Remaining Non-Deployment Items:** Production stack is live and verified. `16` live UI PNGs are committed in `screenshots/` (7 of 12 categories); 5 screenshot categories (AI order summary, AI personalized insights, Swagger `/docs`, Supabase DB tables, Mobile `375px`), explicit manual browser test sign-off, and uploading the 277 MB demo video (`screenshots/Campus Bite .mp4`, excluded from Git) to obtain a public link remain pending.
