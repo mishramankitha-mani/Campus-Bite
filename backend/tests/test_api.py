@@ -616,3 +616,23 @@ def test_13_sql_injection_and_input_validation_safety(client: TestClient):
     sqli_login = client.post("/auth/login", json={"email": "admin@campus.demo' OR 1=1--", "password": "x"})
     assert sqli_login.status_code in (401, 422)
 
+
+def test_14_database_url_normalization_handles_render_paste_formats():
+    from sqlalchemy.engine.url import make_url
+    from app.core.config import Settings
+
+    cases = [
+        '"postgresql://postgres.ref:p@ss#1@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true"',
+        "DATABASE_URL=postgres://postgres.ref:plainpass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
+        "psql 'postgresql://postgres.ref:p@ss@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'",
+    ]
+    for raw in cases:
+        s = Settings(DATABASE_URL=raw)
+        norm = s.normalized_database_url
+        parsed = make_url(norm)
+        assert parsed.drivername == "postgresql+psycopg2"
+        assert parsed.host.endswith("pooler.supabase.com")
+        assert "pgbouncer" not in norm
+        assert "sslmode=require" in norm
+
+

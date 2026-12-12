@@ -48,6 +48,17 @@ class Settings(BaseSettings):
         SSL is enabled for remote Supabase hosts.
         """
         url = self.DATABASE_URL.strip()
+        if url.startswith("DATABASE_URL="):
+            url = url[len("DATABASE_URL="):].strip()
+        if url.startswith("psql "):
+            url = url[len("psql "):].strip()
+        if (url.startswith('"') and url.endswith('"')) or (url.startswith("'") and url.endswith("'")):
+            url = url[1:-1].strip()
+        if not url:
+            raise ValueError(
+                "DATABASE_URL is empty. Set DATABASE_URL in Render Environment Variables to your Supabase PostgreSQL URI."
+            )
+
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql+psycopg2://", 1)
         elif url.startswith("postgresql://"):
@@ -56,7 +67,7 @@ class Settings(BaseSettings):
         if url.startswith("sqlite"):
             return url
 
-        # Safely URL-encode unencoded special characters (such as '@') in the DB password
+        # Safely URL-encode unencoded special characters (such as '@', '#', '[', ']') in the DB password
         if "://" in url:
             scheme, rest = url.split("://", 1)
             if "/" in rest:

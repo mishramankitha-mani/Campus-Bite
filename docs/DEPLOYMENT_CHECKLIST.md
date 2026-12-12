@@ -1,7 +1,7 @@
 # Campus Byte — Stage 5 Predeployment & Deployment Checklist
 
 **Date:** 2026-12-12  
-**Repository Target:** `Campus-Byte` (`[PENDING_GITHUB_PUSH]`)  
+**Repository Target:** `https://github.com/mishramankitha-mani/Campus-Bite` (`main` branch pushed: commit `38f693f`)  
 **Backend Target (Render):** `[PENDING_RENDER_DEPLOYMENT]`  
 **Frontend Target (Vercel):** `[PENDING_VERCEL_DEPLOYMENT]`  
 **Database (Supabase):** Connected & verified (`PostgreSQL 17.12`)
@@ -107,8 +107,8 @@ Once both services are live, run every check below (either in browser or let me 
 
 ## 6. Verified Live URLs & Remaining Blockers
 
-- **GitHub Repository URL:** `[PENDING_GITHUB_PUSH — awaiting user approval & remote URL]`
+- **GitHub Repository URL:** `https://github.com/mishramankitha-mani/Campus-Bite` (`main` pushed at `38f693f`)
 - **Render Backend URL:** `[PENDING_RENDER_DEPLOYMENT]`
 - **Swagger Docs URL:** `[PENDING_RENDER_DEPLOYMENT]/docs`
 - **Vercel Frontend URL:** `[PENDING_VERCEL_DEPLOYMENT]`
-- **Remaining Blockers:** External GitHub push, Render web service creation, and Vercel project creation require your account credentials/approval (CLIs `gh`, `render`, `vercel` are not installed/authenticated in this environment). Live Chrome responsive screenshots also remain pending enabling `chrome://inspect/#remote-debugging`.
+- **Remaining Blockers:** Render web service creation, Vercel project creation, and post-deployment live smoke tests require your dashboard execution (CLIs `render` and `vercel` are not installed/authenticated in this environment). Live Chrome responsive screenshots also remain pending enabling `chrome://inspect/#remote-debugging`.
