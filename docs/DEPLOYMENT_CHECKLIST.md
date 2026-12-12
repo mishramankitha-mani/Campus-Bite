@@ -109,4 +109,5 @@ Once both services are live, run every check below (either in browser or let me 
 - **Render Backend URL:** `https://campus-bite-l1nk.onrender.com` (Live & verified `200 OK`)
 - **Swagger Docs URL:** `https://campus-bite-l1nk.onrender.com/docs` (Live & verified `200 OK`)
 - **Vercel Frontend URL:** `https://campus-bite-teal-theta.vercel.app` (Live & verified `200 OK` + CORS verified)
-- **Remaining Non-Deployment Items:** Production stack is live and verified. `16` live UI PNGs are committed in `screenshots/` (7 of 12 categories); 5 screenshot categories (AI order summary, AI personalized insights, Swagger `/docs`, Supabase DB tables, Mobile `375px`), explicit manual browser test sign-off, and uploading the 277 MB demo video (`screenshots/Campus Bite .mp4`, excluded from Git) to obtain a public link remain pending.
+- **Demo Video URL:** `https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing` (Verified live `200 OK`)
+- **Remaining Non-Deployment Items:** Production stack and demo video are live and verified. `16` live UI PNGs are committed in `screenshots/` (7 of 12 categories); 5 optional screenshot categories (AI order summary, AI personalized insights, Swagger `/docs`, Supabase DB tables, Mobile `375px`) and explicit interactive manual browser test sign-off remain pending.

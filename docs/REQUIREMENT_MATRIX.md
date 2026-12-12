@@ -40,4 +40,4 @@
 ## Final Closure Reconciliation (2026-12-12)
 - **Automated Backend Suite (`pytest`):** Re-verified **14 / 14 passed in 35.37s** on isolated `test_campus_byte.db`.
 - **UI Test Reconciliation (`REQ-002`–`REQ-010`, `REQ-025`):** Retained as **Blocked** because automated Chrome DevTools remains blocked (`DevToolsActivePort ENOENT`) and explicit interactive manual pass/fail sign-off was not provided. Live visual screenshot evidence exists for 7 of 12 requested UI categories (`16` PNGs in `screenshots/`, zero leaked secrets); 5 categories remain uncaptured (AI order summary output, AI personalized insights output, Swagger `/docs`, Supabase DB tables, Mobile `375px`).
-- **Demo Video (`REQ-026`):** Local screen recording exists at `screenshots/Campus Bite .mp4` (277 MB, excluded from GitHub via `.gitignore` 100 MB guard) and awaits upload to obtain a public link (`[PENDING_UPLOAD_URL]`).
+- **Demo Video (`REQ-026`):** Hosted publicly on Google Drive and verified `200 OK` at `https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing`.

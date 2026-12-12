@@ -102,9 +102,9 @@ Because automated Chrome DevTools inspection hit `DevToolsActivePort ENOENT`, ma
 - Supabase Database tables
 - Mobile Responsive Layout (`375px`)
 
-## 19. Demo Video Link Status
-- **Demo Video URL:** `[PENDING_UPLOAD_URL]`  
-  *(Local recording `screenshots/Campus Bite .mp4` (277 MB) exists locally and is excluded by `.gitignore` due to GitHub's 100 MB limit; upload to Google Drive / YouTube / Loom and insert URL. Script: [docs/DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md).)*
+## 19. Demo Video Link
+- **Demo Video URL:** https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing *(Verified `200 OK` publicly accessible)*  
+  *(Script reference: [docs/DEMO_VIDEO_SCRIPT.md](DEMO_VIDEO_SCRIPT.md).)*
 
 ## 20. Final Submission Readiness
-**CONDITIONALLY READY** — All backend, database, security, Gemini AI, automated tests (`14/14` pytest), GitHub repository, Render backend, Vercel frontend, production CORS, live production smoke tests, and `16` live UI PNG screenshots are **complete and verified**. Final closure still notes: (1) interactive Chrome automation blocked (`DevToolsActivePort ENOENT`) with explicit manual test sign-off not yet recorded, (2) 5 optional screenshot categories uncaptured, and (3) hosted demo video URL pending upload (`[PENDING_UPLOAD_URL]`).
+**CONDITIONALLY READY** — All backend, database, security, Gemini AI, automated tests (`14/14` pytest), GitHub repository, Render backend, Vercel frontend, production CORS, live production smoke tests, `16` live UI PNG screenshots, and the live **Google Drive Demo Video** are **complete and verified**. Final closure still notes: (1) interactive Chrome automation blocked (`DevToolsActivePort ENOENT`) with explicit manual interactive pass/fail checklist sign-off not yet logged, and (2) 5 optional screenshot categories uncaptured in `screenshots/`.

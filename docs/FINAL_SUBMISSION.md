@@ -12,7 +12,7 @@
 - **Live Frontend URL (Vercel):** https://campus-bite-teal-theta.vercel.app
 - **Live Backend URL (Render):** https://campus-bite-l1nk.onrender.com
 - **Live Swagger API Docs URL:** https://campus-bite-l1nk.onrender.com/docs
-- **Demo Video URL:** `[PENDING_UPLOAD_URL — local recording exists at screenshots/Campus Bite .mp4 (277 MB, excluded from Git due to 100 MB limit); upload to Drive/YouTube/Loom; script ready at docs/DEMO_VIDEO_SCRIPT.md]`
+- **Demo Video URL:** https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing *(Verified `200 OK` publicly accessible)*
 
 ### Demo Account Information (Isolated Demo Environment)
 | Role | Email | Password |
@@ -64,8 +64,8 @@
 2. **Classroom MVP Session Storage:** JWTs and cart persist in `localStorage`; production hardening would move refresh tokens to `HttpOnly` cookies.
 3. **Simulated Payments:** Uses `payment_ledger` rather than a live payment gateway.
 4. **Render Free Tier Cold Starts:** Initial request after ~15 minutes idle may take 30–50s while Render wakes the instance.
-5. **Remaining Student Deliverables:**
-   - Upload the local demo video (`screenshots/Campus Bite .mp4`, 277 MB, excluded from Git) to Google Drive / YouTube / Loom and insert the public URL in `README.md` (script in [docs/DEMO_VIDEO_SCRIPT.md](file:///c:/Users/PC/Desktop/project/campus-byte%20AI/docs/DEMO_VIDEO_SCRIPT.md)).
+5. **Remaining Non-Blocking Documentation/QA Items:**
+   - Demo video uploaded and verified at https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing.
    - `16` live UI screenshots are committed in `screenshots/` (7 of 12 categories covered); 5 categories remain uncaptured (AI Order Summary output, AI Personalized Insights output, Swagger `/docs`, Supabase Database tables, Mobile `375px` view), and explicit manual browser QA sign-off is pending.
 
 ---

@@ -5,7 +5,7 @@
 **Live Backend API (Render):** https://campus-bite-l1nk.onrender.com  
 **Interactive API Docs (Swagger UI):** https://campus-bite-l1nk.onrender.com/docs  
 **GitHub Repository:** https://github.com/mishramankitha-mani/Campus-Bite  
-**Demo Video:** `[PENDING_UPLOAD_URL — local video screenshots/Campus Bite .mp4 (277 MB) excluded via .gitignore; script at docs/DEMO_VIDEO_SCRIPT.md]`
+**Demo Video:** https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing
 
 ---
 
@@ -260,7 +260,7 @@ cd backend
 | **Customer Refund Request Form** | [Screenshot 2026-12-12 224758.png](screenshots/Screenshot%202026-12-12%20224758.png) |
 | **Customer Refund Submitted** | [Screenshot 2026-12-12 224813.png](screenshots/Screenshot%202026-12-12%20224813.png) |
 
-> **Uncaptured Screenshot Categories (5 of 12):** AI Order Summary output, AI Personalized Insights output, Swagger UI (`/docs`), Supabase Database tables, and Mobile Responsive (`375px`) view are not yet present in `screenshots/`. The local screen recording (`screenshots/Campus Bite .mp4`, ~277 MB) is excluded via `.gitignore` (GitHub 100 MB limit) and awaits a hosted link.
+> **Uncaptured Screenshot Categories (5 of 12):** AI Order Summary output, AI Personalized Insights output, Swagger UI (`/docs`), Supabase Database tables, and Mobile Responsive (`375px`) view are not yet present in `screenshots/`. The walkthrough video is hosted publicly on [Google Drive](https://drive.google.com/file/d/1gubZOOhtTO7ifVW0LJYwwFRwdCuv-0dl/view?usp=sharing).
 
 ---
 
