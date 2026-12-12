@@ -30,8 +30,9 @@
   - **Implemented:** 25 / 26 (**96.2%**)
   - **Partially implemented:** 1 / 26 (**3.8%** — `REQ-001`: React + Vite + TypeScript SPA equivalent instead of 8 separate Vanilla HTML/JS files, preserved to protect UI quality and meet deadline)
 - **Test Status:**
-  - **Passed:** 17 / 26 requirements directly verified via automated `pytest`, live Supabase/Gemini E2E, and live Vercel + Render production smoke tests
-  - **Blocked (Automated Chrome UI):** 9 frontend UI requirements (`REQ-001`–`REQ-010`, `REQ-025`) were verified via TypeScript (`tsc --noEmit`), Vite build, HTTP probes, and live Vercel rendering, while interactive Chrome DevTools automation was blocked locally by `DevToolsActivePort ENOENT` (Chrome remote debugging not enabled).
+  - **Passed:** **15 / 26** requirements (`REQ-011`–`REQ-024`, `REQ-026`) directly verified via automated `pytest` (`14/14`), live Supabase/Gemini E2E, and live Vercel + Render production smoke tests
+  - **Blocked (Automated Chrome UI):** **10 / 26** requirements (`REQ-002`–`REQ-010`, `REQ-025`) verified via TypeScript (`tsc --noEmit`), Vite build, HTTP probes, and live Vercel deployment (`200 OK`), while interactive Chrome DevTools automation was blocked locally by `DevToolsActivePort ENOENT` (Chrome remote debugging not enabled)
+  - **Not tested:** **1 / 26** (`REQ-001` — React/Vite SPA vs. 8 separate Vanilla HTML/JS pages)
 
 ---
 
