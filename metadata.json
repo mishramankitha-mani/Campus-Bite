@@ -1,0 +1,6 @@
+{
+  "name": "Campus Byte",
+  "description": "AI-Powered Campus Restaurant Ordering, Delivery Management System, and FastAPI + Supabase Backend Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
