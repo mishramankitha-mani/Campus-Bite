@@ -25,7 +25,9 @@ from app.schemas.schemas import (
 )
 from app.services.order_service import (
     issue_simulated_refund_if_needed,
+    order_query_options,
     resolve_order_reminders,
+    serialize_order,
 )
 from app.utils.pagination import paginate_query
 
@@ -75,7 +77,16 @@ def submit_order_review(
     db.add(review)
     db.commit()
     db.refresh(review)
-    return review
+    return ReviewResponse(
+        id=review.id,
+        order_id=review.order_id,
+        customer_id=review.customer_id,
+        restaurant_id=review.restaurant_id,
+        rating=review.rating,
+        comment=review.comment,
+        customer_name=customer.full_name,
+        created_at=review.created_at,
+    )
 
 
 @router.get("/restaurants/{restaurant_id}/reviews", response_model=PaginatedResponse[ReviewResponse])
@@ -91,10 +102,25 @@ def list_restaurant_reviews(
 
     query = (
         db.query(Review)
+        .options(joinedload(Review.customer))
         .filter(Review.restaurant_id == restaurant_id)
         .order_by(Review.created_at.desc())
     )
-    return paginate_query(query, page=page, limit=limit)
+    page_data = paginate_query(query, page=page, limit=limit)
+    page_data["items"] = [
+        ReviewResponse(
+            id=r.id,
+            order_id=r.order_id,
+            customer_id=r.customer_id,
+            restaurant_id=r.restaurant_id,
+            rating=r.rating,
+            comment=r.comment,
+            customer_name=r.customer.full_name if r.customer else "Student",
+            created_at=r.created_at,
+        )
+        for r in page_data["items"]
+    ]
+    return page_data
 
 
 @router.post("/orders/{order_id}/return", response_model=OrderResponse)
@@ -107,7 +133,7 @@ def request_order_refund(
     """Customer submits a refund/return request after an order is delivered."""
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -142,7 +168,7 @@ def request_order_refund(
     )
     db.commit()
     db.refresh(order)
-    return order
+    return serialize_order(order)
 
 
 @router.patch("/orders/{order_id}/return", response_model=OrderResponse)
@@ -155,7 +181,7 @@ def decide_order_refund(
     """Restaurant owner approves or rejects a customer's refund request transactionally."""
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -185,7 +211,7 @@ def decide_order_refund(
     resolve_order_reminders(db, order.id, reminder_type="pending_refund")
     db.commit()
     db.refresh(order)
-    return order
+    return serialize_order(order)
 
 
 @router.get("/orders/{order_id}/payments", response_model=List[PaymentLedgerResponse])

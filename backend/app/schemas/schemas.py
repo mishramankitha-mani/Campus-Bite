@@ -2,8 +2,8 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Generic, List, Literal, Optional, TypeVar
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 T = TypeVar("T")
 
@@ -57,6 +57,17 @@ class TokenResponse(BaseModel):
 
 
 # --- Restaurants & Menu ---
+def _validate_safe_image_url(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if not (cleaned.startswith("https://") or cleaned.startswith("http://") or cleaned.startswith("/")):
+        raise ValueError("image_url must start with https://, http://, or /")
+    return cleaned
+
+
 class RestaurantUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=150)
     description: Optional[str] = Field(None, max_length=1000)
@@ -64,6 +75,11 @@ class RestaurantUpdate(BaseModel):
     contact_number: Optional[str] = Field(None, min_length=6, max_length=30)
     image_url: Optional[str] = Field(None, max_length=500)
     is_open: Optional[bool] = None
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_safe_image_url(v)
 
 
 class RestaurantResponse(BaseModel):
@@ -77,6 +93,9 @@ class RestaurantResponse(BaseModel):
     contact_number: str
     image_url: Optional[str] = None
     is_open: bool
+    average_rating: Optional[float] = None
+    review_count: int = 0
+    dish_count: int = 0
     created_at: datetime
 
 
@@ -88,6 +107,11 @@ class MenuItemCreate(BaseModel):
     image_url: Optional[str] = Field(None, max_length=500)
     is_available: bool = True
 
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_safe_image_url(v)
+
 
 class MenuItemUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=150)
@@ -95,6 +119,11 @@ class MenuItemUpdate(BaseModel):
     price: Optional[Decimal] = Field(None, gt=0, max_digits=10, decimal_places=2)
     image_url: Optional[str] = Field(None, max_length=500)
     is_available: Optional[bool] = None
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_safe_image_url(v)
 
 
 class MenuItemAvailabilityUpdate(BaseModel):
@@ -149,6 +178,7 @@ class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    order_id: int
     menu_item_id: Optional[int] = None
     item_name: str
     quantity: int
@@ -172,6 +202,12 @@ class OrderResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     items: List[OrderItemResponse] = []
+    restaurant_name: Optional[str] = None
+    restaurant_address: Optional[str] = None
+    customer_name: Optional[str] = None
+    delivery_partner_name: Optional[str] = None
+    has_review: bool = False
+    review_rating: Optional[int] = None
 
 
 # --- Reviews, Refunds, Payments, Reminders ---
@@ -189,6 +225,7 @@ class ReviewResponse(BaseModel):
     restaurant_id: int
     rating: int
     comment: str
+    customer_name: Optional[str] = None
     created_at: datetime
 
 
@@ -245,6 +282,8 @@ class AIOrderAnalysisRequest(BaseModel):
 class AIOrderAnalysisResponse(BaseModel):
     type: Literal["summary", "insights"]
     orders_analyzed: int
+    remaining_quota: Optional[int] = None
+    metrics: Optional[Dict[str, Any]] = None
     response: str
 
 
@@ -265,4 +304,5 @@ class AIRecommendResponse(BaseModel):
     recommended_restaurant: RestaurantResponse
     recommended_restaurant_reason: str
     recommendations: List[AIRecommendedDish]
+    remaining_quota: Optional[int] = None
 

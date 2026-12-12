@@ -1,7 +1,27 @@
-import { AuthSession } from '../types/campus';
+import { AuthSession, User } from '../types/campus';
 
-// Keep auth tokens strictly in JS memory (never localStorage/sessionStorage)
-let memorySession: AuthSession | null = null;
+const SESSION_STORAGE_KEY = 'campus_byte_session_v1';
+
+// Configurable API base URL:
+// - Reads VITE_API_BASE_URL (e.g., http://localhost:8000 locally or Render HTTPS URL in production).
+// - Defaults to http://localhost:8000 so the Vite frontend always targets FastAPI.
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+export const API_BASE_URL = rawBaseUrl ? rawBaseUrl.replace(/\/+$/, '') : 'http://localhost:8000';
+
+// Classroom MVP session persistence in localStorage (note: production apps should prefer HttpOnly cookies).
+function readStoredSession(): AuthSession | null {
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    if (!parsed?.access_token || !parsed?.user) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+let currentSession: AuthSession | null = typeof window !== 'undefined' ? readStoredSession() : null;
 let refreshPromise: Promise<AuthSession | null> | null = null;
 let sessionListener: ((session: AuthSession | null) => void) | null = null;
 
@@ -10,20 +30,34 @@ export function setSessionListener(fn: (session: AuthSession | null) => void) {
 }
 
 export function getSession(): AuthSession | null {
-  return memorySession;
+  return currentSession;
 }
 
 export function getToken(): string | null {
-  return memorySession?.access_token ?? null;
+  return currentSession?.access_token ?? null;
+}
+
+export function getRefreshToken(): string | null {
+  return currentSession?.refresh_token ?? null;
 }
 
 export function saveSession(session: AuthSession) {
-  memorySession = session;
+  currentSession = session;
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage quota errors
+  }
   sessionListener?.(session);
 }
 
 export function clearSession() {
-  memorySession = null;
+  currentSession = null;
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
   sessionListener?.(null);
 }
 
@@ -38,14 +72,20 @@ export class ApiError extends Error {
   }
 }
 
-async function refreshAccessToken(): Promise<AuthSession | null> {
-  if (!memorySession?.refresh_token) return null;
+function buildApiUrl(endpoint: string): string {
+  if (/^https?:\/\//i.test(endpoint)) return endpoint;
+  const cleanPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  return `${API_BASE_URL}${cleanPath}`;
+}
+
+export async function refreshAccessToken(): Promise<AuthSession | null> {
+  const currentRefresh = getRefreshToken();
+  if (!currentRefresh) return null;
   if (refreshPromise) return refreshPromise;
 
-  const currentRefresh = memorySession.refresh_token;
   refreshPromise = (async () => {
     try {
-      const res = await fetch('/api/auth/refresh', {
+      const res = await fetch(buildApiUrl('/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: currentRefresh }),
@@ -73,7 +113,7 @@ export async function apiFetch<T>(
   options: RequestInit = {},
   allowRetry = true
 ): Promise<T> {
-  const url = endpoint.startsWith('/api') ? endpoint : `/api${endpoint}`;
+  const url = buildApiUrl(endpoint);
   const headers = new Headers(options.headers || {});
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -87,14 +127,15 @@ export async function apiFetch<T>(
   try {
     res = await fetch(url, { ...options, headers });
   } catch {
-    throw new ApiError('Network connection failed. Please check that the server is running.', 0);
+    throw new ApiError('Network connection failed. Please check that the backend server is running.', 0);
   }
 
   if (
     res.status === 401 &&
     allowRetry &&
-    memorySession?.refresh_token &&
+    getRefreshToken() &&
     !url.includes('/auth/login') &&
+    !url.includes('/auth/register') &&
     !url.includes('/auth/refresh')
   ) {
     const refreshed = await refreshAccessToken();
@@ -125,6 +166,22 @@ export async function apiFetch<T>(
   return data as T;
 }
 
+export const fetchData = apiFetch;
+
+export async function getCurrentUser(): Promise<User | null> {
+  if (!getToken()) return null;
+  try {
+    const user = await apiFetch<User>('/auth/me');
+    if (currentSession) {
+      saveSession({ ...currentSession, user });
+    }
+    return user;
+  } catch {
+    clearSession();
+    return null;
+  }
+}
+
 export function formatINR(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -132,6 +189,15 @@ export function formatINR(amount: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
 }
 
 export function formatRelativeTime(iso: string): string {

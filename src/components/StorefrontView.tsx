@@ -80,6 +80,20 @@ export function StorefrontView({
   const [featuredDishes, setFeaturedDishes] = useState<
     { item: MenuItem; restaurant: Restaurant }[]
   >([]);
+  const [allCatalogDishes, setAllCatalogDishes] = useState<
+    { item: MenuItem; restaurant: Restaurant }[]
+  >([]);
+  const [unavailableCartIds, setUnavailableCartIds] = useState<number[]>([]);
+  const [cartRestaurantClosed, setCartRestaurantClosed] = useState(false);
+
+  useEffect(() => {
+    if (!isCartOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onCloseCart();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isCartOpen, onCloseCart]);
 
   useEffect(() => {
     let active = true;
@@ -126,6 +140,25 @@ export function StorefrontView({
   }, [restaurants, featuredDishes.length]);
 
   useEffect(() => {
+    if (!search.trim() || allCatalogDishes.length > 0 || restaurants.length === 0) return;
+    let active = true;
+    Promise.all(
+      restaurants.map((rest) =>
+        apiFetch<PaginatedResponse<MenuItem>>(`/restaurants/${rest.id}/menu?limit=50`)
+          .then((res) => res.items.map((item) => ({ item, restaurant: rest })))
+          .catch(() => [])
+      )
+    ).then((groups) => {
+      if (active) {
+        setAllCatalogDishes(groups.flat());
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [search, allCatalogDishes.length, restaurants]);
+
+  useEffect(() => {
     if (!selectedRestaurant) return;
     let active = true;
     setLoadingMenu(true);
@@ -160,6 +193,47 @@ export function StorefrontView({
   const cartSubtotal = cart.reduce((sum, entry) => sum + entry.menuItem.price * entry.quantity, 0);
   const cartRestaurant = cart[0]?.restaurant ?? null;
 
+  useEffect(() => {
+    if (!isCartOpen || !cartRestaurant) {
+      setUnavailableCartIds([]);
+      setCartRestaurantClosed(false);
+      return;
+    }
+    let active = true;
+    Promise.all([
+      apiFetch<Restaurant>(`/restaurants/${cartRestaurant.id}`),
+      apiFetch<PaginatedResponse<MenuItem>>(`/restaurants/${cartRestaurant.id}/menu?limit=100`),
+    ])
+      .then(([rest, menuRes]) => {
+        if (!active) return;
+        setCartRestaurantClosed(!rest.is_open);
+        const availMap = new Map(menuRes.items.map((m) => [m.id, m.is_available]));
+        const badIds = cart
+          .filter((entry) => !availMap.get(entry.menuItem.id))
+          .map((entry) => entry.menuItem.id);
+        setUnavailableCartIds(badIds);
+      })
+      .catch(() => {
+        // Defer validation to checkout API if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCartOpen, cartRestaurant, cart]);
+
+  const dishSearchResults = search.trim()
+    ? allCatalogDishes
+        .filter(({ item, restaurant }) => {
+          if (onlyOpen && !restaurant.is_open) return false;
+          const q = search.trim().toLowerCase();
+          return (
+            item.name.toLowerCase().includes(q) ||
+            item.description.toLowerCase().includes(q)
+          );
+        })
+        .slice(0, 9)
+    : [];
+
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
     setCheckoutError(null);
@@ -173,6 +247,14 @@ export function StorefrontView({
     }
     if (!cartRestaurant || cart.length === 0) {
       setCheckoutError('Your cart is empty.');
+      return;
+    }
+    if (cartRestaurantClosed) {
+      setCheckoutError(`${cartRestaurant.name} is currently closed and not accepting orders.`);
+      return;
+    }
+    if (unavailableCartIds.length > 0) {
+      setCheckoutError('Please remove unavailable dishes from your cart before checking out.');
       return;
     }
 
@@ -262,16 +344,16 @@ export function StorefrontView({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
+              <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+                <div className="relative flex-1 sm:flex-initial">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search restaurants..."
-                    aria-label="Search restaurants"
-                    className="w-60 rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors focus:border-[#C81E1E]"
+                    placeholder="Search restaurants or dishes..."
+                    aria-label="Search restaurants or dishes"
+                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors focus:border-[#C81E1E] sm:w-64"
                   />
                 </div>
                 <button
@@ -331,9 +413,13 @@ export function StorefrontView({
                           {rest.is_open ? 'Open' : 'Closed'}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{rest.average_rating ?? 4.7}</span>
+                        <span className="tabular-nums">
+                          {rest.average_rating != null && (rest.review_count ?? 0) > 0
+                            ? `${rest.average_rating} ★ (${rest.review_count})`
+                            : 'New'}
+                        </span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{rest.dish_count ?? 8} dishes</span>
+                        <span className="tabular-nums">{rest.dish_count ?? 0} dishes</span>
                       </div>
 
                       <h3 className="mt-1.5 text-base font-bold tracking-tight text-slate-900">
@@ -364,7 +450,79 @@ export function StorefrontView({
             )}
           </section>
 
-          {/* Student Favourites / Popular Dishes Across Campus (Prices removed from top dishes) */}
+          {/* Matching Dishes Search Results */}
+          {dishSearchResults.length > 0 && (
+            <section className="border-t border-slate-200 py-8">
+              <div>
+                <p className="text-xs font-semibold text-[#C81E1E]">Dish matches</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                  Dishes matching &ldquo;{search.trim()}&rdquo;
+                </h2>
+              </div>
+              <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {dishSearchResults.map(({ item, restaurant }) => {
+                  const inCartQty = cart.find((c) => c.menuItem.id === item.id)?.quantity || 0;
+                  return (
+                    <article
+                      key={`search-${item.id}`}
+                      className="flex gap-3.5 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300"
+                    >
+                      <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-slate-100">
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          className={`h-full w-full object-cover ${
+                            !item.is_available ? 'opacity-50 grayscale' : ''
+                          }`}
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => onSelectRestaurant(restaurant)}
+                            className="text-xs font-semibold text-[#C81E1E] hover:underline"
+                          >
+                            {restaurant.name}
+                          </button>
+                          <h3 className="truncate text-sm font-bold text-slate-900">{item.name}</h3>
+                          <p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums">
+                            {formatINR(item.price)}
+                            {!item.is_available && (
+                              <span className="ml-2 font-sans font-semibold text-[#B91C1C]">
+                                · Unavailable
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onSelectRestaurant(restaurant)}
+                            className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+                          >
+                            View menu
+                          </button>
+                          {canOrder && item.is_available && restaurant.is_open && (
+                            <button
+                              type="button"
+                              onClick={() => onAddToCart(item, restaurant)}
+                              className="rounded-lg bg-[#C81E1E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#A61B1B] whitespace-nowrap"
+                            >
+                              {inCartQty > 0 ? `In cart (${inCartQty})` : 'Add'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Student Favourites / Popular Dishes Across Campus */}
           {featuredDishes.length > 0 && (
             <section className="border-t border-slate-200 pt-8 pb-4">
               <div className="flex items-end justify-between gap-4">
@@ -406,23 +564,28 @@ export function StorefrontView({
                             {item.description}
                           </p>
                         </div>
-                        <div className="mt-2.5 flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onSelectRestaurant(restaurant)}
-                            className="text-xs font-semibold text-slate-600 hover:text-slate-900"
-                          >
-                            Explore menu
-                          </button>
-                          {canOrder && (
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-slate-900 tabular-nums">
+                            {formatINR(item.price)}
+                          </span>
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => onAddToCart(item, restaurant)}
-                              className="rounded-lg bg-[#C81E1E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#A61B1B] whitespace-nowrap"
+                              onClick={() => onSelectRestaurant(restaurant)}
+                              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
                             >
-                              {inCartQty > 0 ? `In cart (${inCartQty})` : 'Add'}
+                              Explore menu
                             </button>
-                          )}
+                            {canOrder && (
+                              <button
+                                type="button"
+                                onClick={() => onAddToCart(item, restaurant)}
+                                className="rounded-lg bg-[#C81E1E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#A61B1B] whitespace-nowrap"
+                              >
+                                {inCartQty > 0 ? `In cart (${inCartQty})` : 'Add'}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -638,7 +801,10 @@ export function StorefrontView({
                 Student Reviews ({reviews.length})
               </h2>
               <span className="font-mono text-xs text-slate-500 tabular-nums">
-                {selectedRestaurant.average_rating ?? 4.7} / 5 average
+                {selectedRestaurant.average_rating != null &&
+                (selectedRestaurant.review_count ?? 0) > 0
+                  ? `${selectedRestaurant.average_rating} / 5 average`
+                  : 'No ratings yet'}
               </span>
             </div>
 
@@ -706,6 +872,9 @@ export function StorefrontView({
           role="dialog"
           aria-modal="true"
           aria-label="Shopping Cart and Checkout"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onCloseCart();
+          }}
         >
           <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
@@ -759,8 +928,32 @@ export function StorefrontView({
                     <p className="text-base font-bold text-slate-900">{cartRestaurant?.name}</p>
                   </div>
 
+                  {(cartRestaurantClosed || unavailableCartIds.length > 0) && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+                    >
+                      <p className="font-semibold">
+                        {cartRestaurantClosed
+                          ? `${cartRestaurant?.name} is currently closed.`
+                          : 'Some dishes in your saved cart are no longer available.'}
+                      </p>
+                      {unavailableCartIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => unavailableCartIds.forEach((id) => onRemoveFromCart(id))}
+                          className="mt-1.5 font-semibold text-[#C81E1E] hover:underline"
+                        >
+                          Remove unavailable items
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="divide-y divide-slate-200 rounded-xl border border-slate-200">
-                    {cart.map((entry) => (
+                    {cart.map((entry) => {
+                      const isUnavailable = unavailableCartIds.includes(entry.menuItem.id);
+                      return (
                       <div key={entry.menuItem.id} className="flex items-center justify-between gap-3 p-4">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-900">
@@ -768,6 +961,11 @@ export function StorefrontView({
                           </p>
                           <p className="font-mono text-xs text-slate-500 tabular-nums">
                             {formatINR(entry.menuItem.price)} each
+                            {isUnavailable && (
+                              <span className="ml-2 font-sans font-semibold text-[#B91C1C]">
+                                · Unavailable
+                              </span>
+                            )}
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -800,7 +998,8 @@ export function StorefrontView({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div>

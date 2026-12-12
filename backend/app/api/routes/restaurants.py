@@ -1,12 +1,13 @@
 """Restaurant browsing, menu listing, and owner restaurant updates."""
 
-from typing import Optional
+from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_roles
 from app.db.session import get_db
-from app.models.models import MenuItem, Restaurant, User
+from app.models.models import MenuItem, Restaurant, Review, User
 from app.schemas.schemas import (
     MenuItemResponse,
     PaginatedResponse,
@@ -16,6 +17,53 @@ from app.schemas.schemas import (
 from app.utils.pagination import paginate_query
 
 router = APIRouter(prefix="/restaurants", tags=["Restaurants"])
+
+
+def _enrich_restaurants(db: Session, restaurants: List[Restaurant]) -> List[RestaurantResponse]:
+    """Attach computed review ratings and non-deleted dish counts using batched aggregate queries."""
+    if not restaurants:
+        return []
+    rest_ids = [r.id for r in restaurants]
+
+    review_stats: Dict[int, tuple] = {}
+    for rest_id, avg_rating, cnt in (
+        db.query(Review.restaurant_id, func.avg(Review.rating), func.count(Review.id))
+        .filter(Review.restaurant_id.in_(rest_ids))
+        .group_by(Review.restaurant_id)
+        .all()
+    ):
+        review_stats[rest_id] = (round(float(avg_rating), 2), int(cnt))
+
+    dish_counts: Dict[int, int] = {
+        rest_id: int(cnt)
+        for rest_id, cnt in (
+            db.query(MenuItem.restaurant_id, func.count(MenuItem.id))
+            .filter(MenuItem.restaurant_id.in_(rest_ids), MenuItem.is_deleted.is_(False))
+            .group_by(MenuItem.restaurant_id)
+            .all()
+        )
+    }
+
+    enriched: List[RestaurantResponse] = []
+    for r in restaurants:
+        avg_val, rev_cnt = review_stats.get(r.id, (None, 0))
+        enriched.append(
+            RestaurantResponse(
+                id=r.id,
+                owner_id=r.owner_id,
+                name=r.name,
+                description=r.description,
+                address=r.address,
+                contact_number=r.contact_number,
+                image_url=r.image_url,
+                is_open=r.is_open,
+                average_rating=avg_val,
+                review_count=rev_cnt,
+                dish_count=dish_counts.get(r.id, 0),
+                created_at=r.created_at,
+            )
+        )
+    return enriched
 
 
 @router.get("", response_model=PaginatedResponse[RestaurantResponse])
@@ -37,7 +85,9 @@ def list_restaurants(
         query = query.filter(Restaurant.is_open == is_open)
 
     query = query.order_by(Restaurant.id.asc())
-    return paginate_query(query, page=page, limit=limit)
+    page_data = paginate_query(query, page=page, limit=limit)
+    page_data["items"] = _enrich_restaurants(db, page_data["items"])
+    return page_data
 
 
 @router.get("/{restaurant_id}", response_model=RestaurantResponse)
@@ -48,7 +98,7 @@ def get_restaurant(restaurant_id: int, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Restaurant not found.",
         )
-    return restaurant
+    return _enrich_restaurants(db, [restaurant])[0]
 
 
 @router.patch("/{restaurant_id}", response_model=RestaurantResponse)
@@ -76,7 +126,7 @@ def update_restaurant(
 
     db.commit()
     db.refresh(restaurant)
-    return restaurant
+    return _enrich_restaurants(db, [restaurant])[0]
 
 
 @router.get("/{restaurant_id}/menu", response_model=PaginatedResponse[MenuItemResponse])

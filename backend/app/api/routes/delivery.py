@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_roles
 from app.db.session import get_db
@@ -13,7 +13,12 @@ from app.schemas.schemas import (
     PaginatedResponse,
     UserResponse,
 )
-from app.services.order_service import transition_order_status
+from app.services.order_service import (
+    order_query_options,
+    serialize_order,
+    serialize_paginated_orders,
+    transition_order_status,
+)
 from app.utils.pagination import paginate_query
 
 router = APIRouter(prefix="/delivery", tags=["Delivery Partners"])
@@ -39,14 +44,14 @@ def list_assigned_deliveries(
     """Return strictly orders assigned to the authenticated delivery partner."""
     query = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.delivery_partner_id == partner.id)
     )
     if order_status:
         query = query.filter(Order.status == order_status.strip().lower())
 
     query = query.order_by(Order.created_at.desc(), Order.id.desc())
-    return paginate_query(query, page=page, limit=limit)
+    return serialize_paginated_orders(paginate_query(query, page=page, limit=limit))
 
 
 @router.patch("/orders/{order_id}/status", response_model=OrderResponse)
@@ -59,7 +64,7 @@ def update_delivery_status(
     """Allow the assigned delivery partner to transition assigned -> out_for_delivery -> delivered."""
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -71,4 +76,4 @@ def update_delivery_status(
             detail="You can only update orders assigned specifically to you.",
         )
 
-    return transition_order_status(db, order, payload.status, actor_role="delivery")
+    return serialize_order(transition_order_status(db, order, payload.status, actor_role="delivery"))

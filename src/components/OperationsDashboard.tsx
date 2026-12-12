@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   RefreshCw,
   Plus,
+  Pencil,
   Trash2,
   Truck,
   CheckCircle2,
@@ -73,10 +74,24 @@ export function OperationsDashboard({
   // Owner Menu Management state
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [activeRestaurantId, setActiveRestaurantId] = useState<number>(1);
+  const [ownerOrderFilter, setOwnerOrderFilter] = useState<string>('all');
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [newDishName, setNewDishName] = useState('');
   const [newDishDesc, setNewDishDesc] = useState('');
   const [newDishPrice, setNewDishPrice] = useState('');
+
+  // Inline Edit Menu Item state
+  const [editingItemId, setEditingItemId] = useState<number | null>(null);
+  const [editDishName, setEditDishName] = useState('');
+  const [editDishDesc, setEditDishDesc] = useState('');
+  const [editDishPrice, setEditDishPrice] = useState('');
+
+  // Edit Restaurant Info state
+  const [editingRestInfo, setEditingRestInfo] = useState(false);
+  const [restName, setRestName] = useState('');
+  const [restDesc, setRestDesc] = useState('');
+  const [restAddress, setRestAddress] = useState('');
+  const [restPhone, setRestPhone] = useState('');
 
   // Delivery Partner state
   const [deliveryOrders, setDeliveryOrders] = useState<Order[]>([]);
@@ -431,6 +446,73 @@ export function OperationsDashboard({
     }
   }
 
+  function startEditMenuItem(item: MenuItem) {
+    setEditingItemId(item.id);
+    setEditDishName(item.name);
+    setEditDishDesc(item.description);
+    setEditDishPrice(String(item.price));
+  }
+
+  async function handleSaveMenuItemEdit(e: React.FormEvent, itemId: number) {
+    e.preventDefault();
+    setBanner(null);
+    const parsedPrice = Number(editDishPrice);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setBanner({ type: 'error', text: 'Dish price must be greater than ₹0.' });
+      return;
+    }
+    try {
+      await apiFetch(`/menu-items/${itemId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editDishName.trim(),
+          description: editDishDesc.trim(),
+          price: parsedPrice,
+        }),
+      });
+      setEditingItemId(null);
+      setBanner({ type: 'success', text: `Updated dish '${editDishName.trim()}'.` });
+      loadOwnerMenu();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to update dish.',
+      });
+    }
+  }
+
+  function startEditRestaurant(rest: Restaurant) {
+    setRestName(rest.name);
+    setRestDesc(rest.description);
+    setRestAddress(rest.address);
+    setRestPhone(rest.contact_number);
+    setEditingRestInfo(true);
+  }
+
+  async function handleSaveRestaurantInfo(e: React.FormEvent, restaurantId: number) {
+    e.preventDefault();
+    setBanner(null);
+    try {
+      await apiFetch(`/restaurants/${restaurantId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: restName.trim(),
+          description: restDesc.trim(),
+          address: restAddress.trim(),
+          contact_number: restPhone.trim(),
+        }),
+      });
+      setEditingRestInfo(false);
+      setBanner({ type: 'success', text: 'Restaurant information updated.' });
+      loadOwnerData();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to update restaurant details.',
+      });
+    }
+  }
+
   // --- DELIVERY HANDLERS ---
   async function handleDeliveryTransition(orderId: number, status: 'out_for_delivery' | 'delivered') {
     setBanner(null);
@@ -468,8 +550,8 @@ export function OperationsDashboard({
               Assigned Campus Deliveries
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Guideline: Pick up strictly your assigned orders from Dosa Point, Pizza Point, or Non
-              Veg Point, mark Out for Delivery when departing, and complete upon student handoff.
+              Guideline: Pick up strictly your assigned orders from your assigned campus
+              restaurants, mark Out for Delivery when departing, and complete upon student handoff.
             </p>
           </div>
           <button
@@ -767,16 +849,51 @@ export function OperationsDashboard({
       </div>
 
       {/* Tab 1: Order Queue */}
-      {ownerSubTab === 'orders' && (
+      {ownerSubTab === 'orders' && (() => {
+        const filteredOwnerOrders = ownerOrders.filter((o) => {
+          if (ownerOrderFilter === 'all') return true;
+          if (ownerOrderFilter === 'refund_requested') return o.return_status === 'requested';
+          return o.status === ownerOrderFilter;
+        });
+        const ownerFilters = [
+          { id: 'all', label: 'All' },
+          { id: 'placed', label: 'Placed' },
+          { id: 'accepted', label: 'Accepted' },
+          { id: 'preparing', label: 'Preparing' },
+          { id: 'ready', label: 'Ready' },
+          { id: 'assigned', label: 'Assigned' },
+          { id: 'out_for_delivery', label: 'Out for Delivery' },
+          { id: 'delivered', label: 'Delivered' },
+          { id: 'cancelled', label: 'Cancelled' },
+          { id: 'refund_requested', label: 'Refund Requests' },
+        ];
+        return (
         <div className="mt-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-100 p-1">
+            {ownerFilters.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setOwnerOrderFilter(f.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  ownerOrderFilter === f.id
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           {loading ? (
             <div className="h-40 animate-pulse rounded-xl border border-slate-200 bg-white" />
-          ) : ownerOrders.length === 0 ? (
+          ) : filteredOwnerOrders.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-              No incoming orders yet.
+              No orders matching this filter.
             </div>
           ) : (
-            ownerOrders.map((order) => (
+            filteredOwnerOrders.map((order) => (
               <article key={order.id} className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
                   <div>
@@ -915,10 +1032,13 @@ export function OperationsDashboard({
             ))
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Tab 2: Menu Management */}
-      {ownerSubTab === 'menu' && (
+      {ownerSubTab === 'menu' && (() => {
+        const activeRest = restaurants.find((r) => r.id === activeRestaurantId);
+        return (
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -927,7 +1047,11 @@ export function OperationsDashboard({
                   <button
                     key={rest.id}
                     type="button"
-                    onClick={() => setActiveRestaurantId(rest.id)}
+                    onClick={() => {
+                      setActiveRestaurantId(rest.id);
+                      setEditingRestInfo(false);
+                      setEditingItemId(null);
+                    }}
                     className={`rounded-lg border px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
                       activeRestaurantId === rest.id
                         ? 'border-slate-900 bg-slate-900 text-white'
@@ -938,56 +1062,243 @@ export function OperationsDashboard({
                   </button>
                 ))}
               </div>
-              {restaurants.find((r) => r.id === activeRestaurantId) && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleToggleRestaurantOpen(
-                      restaurants.find((r) => r.id === activeRestaurantId)!
-                    )
-                  }
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Kitchen Status:{' '}
-                  {restaurants.find((r) => r.id === activeRestaurantId)?.is_open ? 'Open' : 'Closed'}
-                </button>
+              {activeRest && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      editingRestInfo ? setEditingRestInfo(false) : startEditRestaurant(activeRest)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>{editingRestInfo ? 'Close Info Editor' : 'Edit Restaurant Info'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRestaurantOpen(activeRest)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Kitchen Status: {activeRest.is_open ? 'Open' : 'Closed'}
+                  </button>
+                </div>
               )}
             </div>
 
+            {activeRest && editingRestInfo && (
+              <form
+                onSubmit={(e) => handleSaveRestaurantInfo(e, activeRest.id)}
+                className="mb-5 space-y-3 rounded-xl border border-slate-200 bg-white p-5"
+              >
+                <h3 className="text-sm font-bold text-slate-900">
+                  Update {activeRest.name} Details
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="edit-rest-name"
+                      className="mb-1 block text-xs font-medium text-slate-700"
+                    >
+                      Restaurant Name
+                    </label>
+                    <input
+                      id="edit-rest-name"
+                      type="text"
+                      required
+                      minLength={2}
+                      value={restName}
+                      onChange={(e) => setRestName(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#C81E1E]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="edit-rest-phone"
+                      className="mb-1 block text-xs font-medium text-slate-700"
+                    >
+                      Contact Number
+                    </label>
+                    <input
+                      id="edit-rest-phone"
+                      type="text"
+                      required
+                      minLength={6}
+                      value={restPhone}
+                      onChange={(e) => setRestPhone(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#C81E1E]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="edit-rest-address"
+                    className="mb-1 block text-xs font-medium text-slate-700"
+                  >
+                    Campus Address
+                  </label>
+                  <input
+                    id="edit-rest-address"
+                    type="text"
+                    required
+                    minLength={4}
+                    value={restAddress}
+                    onChange={(e) => setRestAddress(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#C81E1E]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="edit-rest-desc"
+                    className="mb-1 block text-xs font-medium text-slate-700"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="edit-rest-desc"
+                    rows={2}
+                    value={restDesc}
+                    onChange={(e) => setRestDesc(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#C81E1E]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingRestInfo(false)}
+                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    Save Restaurant Info
+                  </button>
+                </div>
+              </form>
+            )}
+
             <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
               {menuItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-4 p-4"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{item.name}</p>
-                    <p className="text-xs text-slate-500">{item.description}</p>
-                    <p className="mt-1 font-mono text-xs font-bold text-slate-900 tabular-nums">
-                      {formatINR(item.price)}
-                    </p>
+                <div key={item.id} className="p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900">{item.name}</p>
+                      <p className="text-xs text-slate-500">{item.description}</p>
+                      <p className="mt-1 font-mono text-xs font-bold text-slate-900 tabular-nums">
+                        {formatINR(item.price)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          editingItemId === item.id
+                            ? setEditingItemId(null)
+                            : startEditMenuItem(item)
+                        }
+                        aria-label={`Edit ${item.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAvailability(item)}
+                        className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                          item.is_available
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border-slate-300 bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {item.is_available ? 'Available' : 'Sold Out'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSoftDeleteDish(item)}
+                        aria-label={`Archive ${item.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAvailability(item)}
-                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                        item.is_available
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-300 bg-slate-100 text-slate-600'
-                      }`}
+
+                  {editingItemId === item.id && (
+                    <form
+                      onSubmit={(e) => handleSaveMenuItemEdit(e, item.id)}
+                      className="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
                     >
-                      {item.is_available ? 'Available' : 'Sold Out'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSoftDeleteDish(item)}
-                      aria-label={`Archive ${item.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor={`edit-dish-name-${item.id}`}
+                            className="mb-1 block text-xs font-medium text-slate-700"
+                          >
+                            Dish Name
+                          </label>
+                          <input
+                            id={`edit-dish-name-${item.id}`}
+                            type="text"
+                            required
+                            minLength={2}
+                            value={editDishName}
+                            onChange={(e) => setEditDishName(e.target.value)}
+                            className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-[#C81E1E]"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`edit-dish-price-${item.id}`}
+                            className="mb-1 block text-xs font-medium text-slate-700"
+                          >
+                            Price (INR)
+                          </label>
+                          <input
+                            id={`edit-dish-price-${item.id}`}
+                            type="number"
+                            required
+                            min="1"
+                            step="0.5"
+                            value={editDishPrice}
+                            onChange={(e) => setEditDishPrice(e.target.value)}
+                            className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm outline-none focus:border-[#C81E1E]"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`edit-dish-desc-${item.id}`}
+                          className="mb-1 block text-xs font-medium text-slate-700"
+                        >
+                          Description
+                        </label>
+                        <textarea
+                          id={`edit-dish-desc-${item.id}`}
+                          rows={2}
+                          value={editDishDesc}
+                          onChange={(e) => setEditDishDesc(e.target.value)}
+                          className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-[#C81E1E]"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingItemId(null)}
+                          className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                        >
+                          Save Changes
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>
@@ -1000,10 +1311,17 @@ export function OperationsDashboard({
             >
               <h3 className="text-base font-bold text-slate-900">Add New Dish</h3>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Dish Name</label>
+                <label
+                  htmlFor="new-dish-name"
+                  className="mb-1 block text-xs font-medium text-slate-700"
+                >
+                  Dish Name
+                </label>
                 <input
+                  id="new-dish-name"
                   type="text"
                   required
+                  minLength={2}
                   value={newDishName}
                   onChange={(e) => setNewDishName(e.target.value)}
                   placeholder="Chole Bhature Combo"
@@ -1011,8 +1329,14 @@ export function OperationsDashboard({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Description</label>
+                <label
+                  htmlFor="new-dish-desc"
+                  className="mb-1 block text-xs font-medium text-slate-700"
+                >
+                  Description
+                </label>
                 <textarea
+                  id="new-dish-desc"
                   rows={2}
                   value={newDishDesc}
                   onChange={(e) => setNewDishDesc(e.target.value)}
@@ -1021,8 +1345,14 @@ export function OperationsDashboard({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Price (INR)</label>
+                <label
+                  htmlFor="new-dish-price"
+                  className="mb-1 block text-xs font-medium text-slate-700"
+                >
+                  Price (INR)
+                </label>
                 <input
+                  id="new-dish-price"
                   type="number"
                   required
                   min="1"
@@ -1043,7 +1373,8 @@ export function OperationsDashboard({
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Tab 3: Operational Reminders */}
       {ownerSubTab === 'reminders' && (

@@ -3,6 +3,8 @@ import { LogOut, ShoppingBag, Sparkles, UserCircle2 } from 'lucide-react';
 import {
   apiFetch,
   clearSession,
+  getCurrentUser,
+  getRefreshToken,
   getSession,
   saveSession,
   setSessionListener,
@@ -20,6 +22,19 @@ import {
 
 type ActiveView = 'storefront' | 'ai' | 'orders' | 'operations';
 
+const CART_STORAGE_KEY = 'campus_byte_cart_v1';
+
+function loadInitialCart(): CartEntry[] {
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('storefront');
   const [ownerSubTab, setOwnerSubTab] = useState<OwnerSubTab>('orders');
@@ -28,13 +43,24 @@ export default function App() {
   const [session, setSession] = useState<AuthSession | null>(() => getSession());
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const [cart, setCart] = useState<CartEntry[]>([]);
+  const [cart, setCart] = useState<CartEntry[]>(() => loadInitialCart());
   const [cartOpen, setCartOpen] = useState(false);
   const [cartSwitchNotice, setCartSwitchNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setSessionListener((next) => setSession(next));
+    if (getSession()) {
+      void getCurrentUser();
+    }
   }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cart]);
 
   const user = session?.user ?? null;
   const totalCartItems = cart.reduce((sum, entry) => sum + entry.quantity, 0);
@@ -87,10 +113,10 @@ export default function App() {
     try {
       await apiFetch('/auth/logout', {
         method: 'POST',
-        body: JSON.stringify({ refresh_token: session?.refresh_token }),
+        body: JSON.stringify({ refresh_token: getRefreshToken() }),
       });
     } catch {
-      // Clear memory session even if token already expired
+      // Clear local session even if token already expired
     } finally {
       clearSession();
       setCart([]);
@@ -133,7 +159,7 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-[#0F172A]">
       {/* Strict 3-Zone Top Bar Ribbon */}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 py-3.5 sm:gap-8 sm:px-6 lg:px-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
@@ -153,7 +179,7 @@ export default function App() {
           {/* Zone 2: Top Ribbon Navigation (AI Suggestions prominent on top ribbon) */}
           <nav
             aria-label="Primary navigation"
-            className="flex items-center gap-6 overflow-x-auto sm:gap-8"
+            className="flex min-w-0 items-center gap-4 overflow-x-auto sm:gap-8"
           >
             {!user && (
               <>

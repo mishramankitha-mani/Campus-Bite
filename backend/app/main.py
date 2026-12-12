@@ -25,9 +25,17 @@ from app.db.session import Base, SessionLocal, check_db_connection, engine
 async def lifespan(_app: FastAPI):
     """
     Startup lifecycle:
-    1. Create missing tables non-destructively (never drops existing Supabase data).
-    2. Run idempotent demo seeding.
+    1. Guard against insecure default JWT_SECRET in production PostgreSQL environments.
+    2. Create missing tables non-destructively (never drops existing Supabase data).
+    3. Run idempotent demo seeding.
     """
+    if (
+        not settings.normalized_database_url.startswith("sqlite")
+        and settings.JWT_SECRET.startswith("change-me")
+    ):
+        raise RuntimeError(
+            "Refusing to start against PostgreSQL with the default placeholder JWT_SECRET."
+        )
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -87,9 +95,12 @@ def health_check():
     payload = {
         "status": "healthy" if db_ok else "degraded",
         "database": "connected" if db_ok else "disconnected",
+        "database_backend": "sqlite" if settings.normalized_database_url.startswith("sqlite") else "postgresql",
         "ai_configured": bool(
             settings.GEMINI_API_KEY and not settings.GEMINI_API_KEY.startswith("your_")
         ),
+        "gemini_model": settings.GEMINI_MODEL,
+        "rate_limit_per_hour": settings.AI_REQUEST_PER_HOUR,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
     }
     if not db_ok:

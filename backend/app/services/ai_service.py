@@ -3,6 +3,7 @@
 from collections import Counter
 from decimal import Decimal
 import json
+import re
 from typing import Any, Dict, List, Literal
 from fastapi import HTTPException, status
 from google import genai
@@ -124,6 +125,7 @@ def generate_customer_ai_analysis(
         return {
             "type": analysis_type,
             "orders_analyzed": 0,
+            "metrics": None,
             "response": (
                 "You have no Campus Byte orders yet. Place your first order to unlock "
                 "personalized AI order summaries and dining insights."
@@ -200,8 +202,24 @@ def generate_customer_ai_analysis(
     return {
         "type": analysis_type,
         "orders_analyzed": len(latest_orders),
+        "metrics": {
+            "gross_order_value_inr": metrics["gross_order_value_inr"],
+            "refunded_total_inr": metrics["refunded_total_inr"],
+            "net_spending_inr": metrics["net_spending_inr"],
+            "average_gross_order_value_inr": metrics["average_gross_order_value_inr"],
+            "average_net_order_value_inr": metrics["average_net_order_value_inr"],
+        },
         "response": text_output,
     }
+
+
+_NON_VEG_PATTERN = re.compile(r"\b(chicken|mutton|egg|fish|prawn|lamb)\b", re.IGNORECASE)
+
+
+def _is_non_veg_dish(dish_name: str, dish_desc: str, restaurant_name: str) -> bool:
+    if restaurant_name == "Non Veg Point":
+        return True
+    return bool(_NON_VEG_PATTERN.search(f"{dish_name} {dish_desc}"))
 
 
 def generate_food_recommendations(
@@ -238,9 +256,17 @@ def generate_food_recommendations(
     )
 
     if dietary == "veg":
-        dishes = [d for d in dishes if open_map[d.restaurant_id].name != "Non Veg Point"]
+        dishes = [
+            d
+            for d in dishes
+            if not _is_non_veg_dish(d.name, d.description, open_map[d.restaurant_id].name)
+        ]
     elif dietary == "non_veg":
-        dishes = [d for d in dishes if open_map[d.restaurant_id].name == "Non Veg Point"]
+        dishes = [
+            d
+            for d in dishes
+            if _is_non_veg_dish(d.name, d.description, open_map[d.restaurant_id].name)
+        ]
 
     if max_budget_inr:
         within = [d for d in dishes if float(d.price) <= max_budget_inr]

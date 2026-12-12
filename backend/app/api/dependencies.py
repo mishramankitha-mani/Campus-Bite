@@ -1,6 +1,6 @@
 """Reusable FastAPI authentication and RBAC dependencies."""
 
-from typing import Callable
+from typing import Callable, Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -45,6 +45,21 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Optional Bearer auth for public endpoints that customize behavior when signed in."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    try:
+        payload = decode_token(credentials.credentials, expected_type="access")
+        user_id = int(payload["sub"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return db.query(User).filter(User.id == user_id).first()
 
 
 def require_roles(*allowed_roles: str) -> Callable[[User], User]:

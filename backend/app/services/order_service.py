@@ -3,9 +3,9 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 import uuid
-from typing import Dict, Set
+from typing import Any, Dict, List, Set
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.models import (
     AdminReminderLog,
@@ -16,7 +16,7 @@ from app.models.models import (
     Restaurant,
     User,
 )
-from app.schemas.schemas import OrderCreateRequest
+from app.schemas.schemas import OrderCreateRequest, OrderItemResponse, OrderResponse
 
 # Strict state machine transitions
 OWNER_TRANSITIONS: Dict[str, Set[str]] = {
@@ -33,6 +33,52 @@ DELIVERY_TRANSITIONS: Dict[str, Set[str]] = {
 }
 
 TERMINAL_STATES = {"delivered", "cancelled"}
+
+
+def order_query_options():
+    """Eager-loading options to prevent N+1 queries when serializing OrderResponse."""
+    return (
+        joinedload(Order.items),
+        joinedload(Order.restaurant),
+        joinedload(Order.customer),
+        joinedload(Order.delivery_partner),
+        joinedload(Order.review),
+    )
+
+
+def serialize_order(order: Order) -> OrderResponse:
+    """Convert an Order ORM row into an enriched OrderResponse for frontend & API clients."""
+    return OrderResponse(
+        id=order.id,
+        customer_id=order.customer_id,
+        restaurant_id=order.restaurant_id,
+        delivery_partner_id=order.delivery_partner_id,
+        delivery_address=order.delivery_address,
+        status=order.status,
+        subtotal=order.subtotal,
+        payment_status=order.payment_status,
+        return_status=order.return_status,
+        return_reason=order.return_reason,
+        created_at=order.created_at,
+        updated_at=order.updated_at,
+        items=[OrderItemResponse.model_validate(i) for i in order.items],
+        restaurant_name=order.restaurant.name if order.restaurant else None,
+        restaurant_address=order.restaurant.address if order.restaurant else None,
+        customer_name=order.customer.full_name if order.customer else None,
+        delivery_partner_name=(
+            order.delivery_partner.full_name if order.delivery_partner else None
+        ),
+        has_review=order.review is not None,
+        review_rating=order.review.rating if order.review else None,
+    )
+
+
+def serialize_paginated_orders(page_payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Serialize paginated Order ORM rows into enriched OrderResponse models."""
+    return {
+        **page_payload,
+        "items": [serialize_order(o) for o in page_payload["items"]],
+    }
 
 
 def create_order_transaction(
@@ -159,8 +205,13 @@ def create_order_transaction(
         )
 
         db.commit()
-        db.refresh(order)
-        return order
+        loaded = (
+            db.query(Order)
+            .options(*order_query_options())
+            .filter(Order.id == order.id)
+            .first()
+        )
+        return loaded or order
     except HTTPException:
         db.rollback()
         raise
@@ -250,5 +301,10 @@ def transition_order_status(
         resolve_order_reminders(db, order.id, reminder_type="pending_order")
 
     db.commit()
-    db.refresh(order)
-    return order
+    loaded = (
+        db.query(Order)
+        .options(*order_query_options())
+        .filter(Order.id == order.id)
+        .first()
+    )
+    return loaded or order

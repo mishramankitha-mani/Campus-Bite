@@ -22,7 +22,7 @@ const JWT_SECRET =
 const JWT_EXPIRE_MINUTES = Number(process.env.JWT_EXPIRE_MINUTES || 30);
 const JWT_REFRESH_EXPIRE_DAYS = Number(process.env.JWT_REFRESH_EXPIRE_DAYS || 7);
 const AI_REQUEST_PER_HOUR = Math.max(1, Number(process.env.AI_REQUEST_PER_HOUR || 10));
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
 
 // --- Password Hashing (scrypt + timingSafeEqual) ---
 function hashPassword(password: string): string {

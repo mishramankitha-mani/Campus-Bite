@@ -16,7 +16,10 @@ from app.schemas.schemas import (
 from app.services.order_service import (
     create_order_transaction,
     issue_simulated_refund_if_needed,
+    order_query_options,
     resolve_order_reminders,
+    serialize_order,
+    serialize_paginated_orders,
 )
 from app.utils.pagination import paginate_query
 
@@ -30,7 +33,7 @@ def place_order(
     db: Session = Depends(get_db),
 ):
     """Create a new order with authoritative backend pricing and simulated payment."""
-    return create_order_transaction(db, customer, payload)
+    return serialize_order(create_order_transaction(db, customer, payload))
 
 
 @router.get("/my", response_model=PaginatedResponse[OrderResponse])
@@ -44,14 +47,14 @@ def list_my_orders(
     """Return paginated order history belonging strictly to the logged-in customer."""
     query = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.customer_id == customer.id)
     )
     if order_status:
         query = query.filter(Order.status == order_status.strip().lower())
 
     query = query.order_by(Order.created_at.desc(), Order.id.desc())
-    return paginate_query(query, page=page, limit=limit)
+    return serialize_paginated_orders(paginate_query(query, page=page, limit=limit))
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
@@ -63,7 +66,7 @@ def get_order_detail(
     """Fetch an order only if the caller is the customer, restaurant owner, or assigned delivery partner."""
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -92,7 +95,7 @@ def get_order_detail(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have permission to view this order.",
         )
-    return order
+    return serialize_order(order)
 
 
 @router.patch("/{order_id}/address", response_model=OrderResponse)
@@ -105,7 +108,7 @@ def update_order_address(
     """Allow customer to update delivery address only while status is 'placed'."""
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -125,7 +128,7 @@ def update_order_address(
     order.delivery_address = payload.delivery_address.strip()
     db.commit()
     db.refresh(order)
-    return order
+    return serialize_order(order)
 
 
 @router.post("/{order_id}/cancel", response_model=OrderResponse)
@@ -137,7 +140,7 @@ def cancel_customer_order(
     """Allow customer to cancel their own 'placed' order and receive an automatic simulated refund."""
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -159,4 +162,4 @@ def cancel_customer_order(
     resolve_order_reminders(db, order.id)
     db.commit()
     db.refresh(order)
-    return order
+    return serialize_order(order)

@@ -11,6 +11,7 @@ import {
 import {
   apiFetch,
   ApiError,
+  formatDateTime,
   formatINR,
   formatOrderStatus,
   formatRelativeTime,
@@ -78,6 +79,16 @@ export function CustomerDashboard({
   // Payment Ledger modal state
   const [ledgerOrderId, setLedgerOrderId] = useState<number | null>(null);
   const [ledgerEntries, setLedgerEntries] = useState<PaymentLedgerEntry[]>([]);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+
+  useEffect(() => {
+    if (ledgerOrderId === null) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setLedgerOrderId(null);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ledgerOrderId]);
 
   // Gemini AI state
   const [aiLoading, setAiLoading] = useState<'summary' | 'insights' | null>(null);
@@ -88,8 +99,11 @@ export function CustomerDashboard({
     if (!user || user.role !== 'customer') return;
     setLoading(true);
     try {
-      const qs = statusFilter !== 'all' ? `?status=${encodeURIComponent(statusFilter)}` : '';
-      const res = await apiFetch<PaginatedResponse<Order>>(`/orders/my${qs}`);
+      const params = new URLSearchParams({ limit: '50' });
+      if (statusFilter !== 'all') {
+        params.set('status', statusFilter);
+      }
+      const res = await apiFetch<PaginatedResponse<Order>>(`/orders/my?${params.toString()}`);
       setOrders(res.items);
     } catch (err) {
       setBanner({
@@ -215,11 +229,14 @@ export function CustomerDashboard({
 
   async function handleOpenLedger(orderId: number) {
     setLedgerOrderId(orderId);
+    setLedgerLoading(true);
     try {
       const rows = await apiFetch<PaymentLedgerEntry[]>(`/orders/${orderId}/payments`);
       setLedgerEntries(rows);
     } catch {
       setLedgerEntries([]);
+    } finally {
+      setLedgerLoading(false);
     }
   }
 
@@ -323,7 +340,9 @@ export function CustomerDashboard({
                             Order #{order.id}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span>{formatRelativeTime(order.created_at)}</span>
+                          <span title={formatDateTime(order.created_at)}>
+                            {formatRelativeTime(order.created_at)} ({formatDateTime(order.created_at)})
+                          </span>
                           <span aria-hidden="true">·</span>
                           <span>Payment: {order.payment_status}</span>
                           {order.return_status !== 'none' && (
@@ -653,10 +672,14 @@ export function CustomerDashboard({
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="ledger-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLedgerOrderId(null);
+          }}
         >
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 id="ledger-modal-title" className="text-base font-bold text-slate-900">
                 Payment Ledger — Order #{ledgerOrderId}
               </h3>
               <button
@@ -668,7 +691,9 @@ export function CustomerDashboard({
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              {ledgerEntries.length === 0 ? (
+              {ledgerLoading ? (
+                <div className="h-20 animate-pulse rounded-lg bg-slate-100" />
+              ) : ledgerEntries.length === 0 ? (
                 <p className="text-sm text-slate-500">No ledger transactions found.</p>
               ) : (
                 ledgerEntries.map((entry) => (

@@ -3,7 +3,8 @@
 from decimal import Decimal
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_roles
 from app.db.session import get_db
@@ -16,7 +17,13 @@ from app.schemas.schemas import (
     PaginatedResponse,
     ReminderResponse,
 )
-from app.services.order_service import resolve_order_reminders, transition_order_status
+from app.services.order_service import (
+    order_query_options,
+    resolve_order_reminders,
+    serialize_order,
+    serialize_paginated_orders,
+    transition_order_status,
+)
 from app.utils.pagination import paginate_query
 
 router = APIRouter(tags=["Restaurant Owner"])
@@ -50,14 +57,14 @@ def list_owner_orders(
     target_ids = [restaurant_id] if restaurant_id is not None else owned_ids
     query = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.restaurant_id.in_(target_ids))
     )
     if order_status:
         query = query.filter(Order.status == order_status.strip().lower())
 
     query = query.order_by(Order.created_at.desc(), Order.id.desc())
-    return paginate_query(query, page=page, limit=limit)
+    return serialize_paginated_orders(paginate_query(query, page=page, limit=limit))
 
 
 @router.get("/owner/stats", response_model=OwnerStatsResponse)
@@ -81,38 +88,58 @@ def get_owner_stats(
         )
 
     target_ids = [restaurant_id] if restaurant_id is not None else owned_ids
-    orders = db.query(Order).filter(Order.restaurant_id.in_(target_ids)).all()
-    order_ids = [o.id for o in orders]
+    pending_statuses = ("placed", "accepted", "preparing", "ready", "assigned", "out_for_delivery")
 
-    gross_revenue = Decimal("0.00")
-    refunded_amount = Decimal("0.00")
-    if order_ids:
-        ledger_rows = (
-            db.query(PaymentLedger)
-            .filter(
-                PaymentLedger.order_id.in_(order_ids),
-                PaymentLedger.transaction_status == "success",
-            )
-            .all()
+    order_counts = (
+        db.query(
+            func.count(Order.id),
+            func.sum(case((Order.status.in_(pending_statuses), 1), else_=0)),
+            func.sum(case((Order.status == "delivered", 1), else_=0)),
+            func.sum(case((Order.status == "cancelled", 1), else_=0)),
+            func.sum(case((Order.return_status == "requested", 1), else_=0)),
         )
-        for row in ledger_rows:
-            amt = Decimal(str(row.amount))
-            if row.transaction_type == "payment":
-                gross_revenue += amt
-            elif row.transaction_type == "refund":
-                refunded_amount += amt
+        .filter(Order.restaurant_id.in_(target_ids))
+        .one()
+    )
 
-    pending_statuses = {"placed", "accepted", "preparing", "ready", "assigned", "out_for_delivery"}
+    total_orders = int(order_counts[0] or 0)
+    pending_orders = int(order_counts[1] or 0)
+    completed_orders = int(order_counts[2] or 0)
+    cancelled_orders = int(order_counts[3] or 0)
+    pending_refunds = int(order_counts[4] or 0)
+
+    ledger_totals = (
+        db.query(
+            func.coalesce(
+                func.sum(case((PaymentLedger.transaction_type == "payment", PaymentLedger.amount), else_=0)),
+                0,
+            ),
+            func.coalesce(
+                func.sum(case((PaymentLedger.transaction_type == "refund", PaymentLedger.amount), else_=0)),
+                0,
+            ),
+        )
+        .join(Order, Order.id == PaymentLedger.order_id)
+        .filter(
+            Order.restaurant_id.in_(target_ids),
+            PaymentLedger.transaction_status == "success",
+        )
+        .one()
+    )
+
+    gross_revenue = Decimal(str(ledger_totals[0] or 0)).quantize(Decimal("0.01"))
+    refunded_amount = Decimal(str(ledger_totals[1] or 0)).quantize(Decimal("0.01"))
+
     return OwnerStatsResponse(
         restaurant_id=target_ids[0],
-        total_orders=len(orders),
-        pending_orders=sum(1 for o in orders if o.status in pending_statuses),
-        completed_orders=sum(1 for o in orders if o.status == "delivered"),
-        cancelled_orders=sum(1 for o in orders if o.status == "cancelled"),
-        gross_revenue=gross_revenue.quantize(Decimal("0.01")),
-        refunded_amount=refunded_amount.quantize(Decimal("0.01")),
+        total_orders=total_orders,
+        pending_orders=pending_orders,
+        completed_orders=completed_orders,
+        cancelled_orders=cancelled_orders,
+        gross_revenue=gross_revenue,
+        refunded_amount=refunded_amount,
         net_revenue=max(Decimal("0.00"), gross_revenue - refunded_amount).quantize(Decimal("0.01")),
-        pending_refund_requests=sum(1 for o in orders if o.return_status == "requested"),
+        pending_refund_requests=pending_refunds,
     )
 
 
@@ -146,7 +173,7 @@ def owner_update_order_status(
     owned_ids = _get_owner_restaurant_ids(db, owner)
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -158,7 +185,7 @@ def owner_update_order_status(
             detail="You can only manage orders belonging to your own restaurant.",
         )
 
-    return transition_order_status(db, order, payload.status, actor_role="owner")
+    return serialize_order(transition_order_status(db, order, payload.status, actor_role="owner"))
 
 
 @router.post("/orders/{order_id}/assign", response_model=OrderResponse)
@@ -172,7 +199,7 @@ def assign_delivery_partner(
     owned_ids = _get_owner_restaurant_ids(db, owner)
     order = (
         db.query(Order)
-        .options(joinedload(Order.items))
+        .options(*order_query_options())
         .filter(Order.id == order_id)
         .first()
     )
@@ -204,5 +231,10 @@ def assign_delivery_partner(
     order.status = "assigned"
     resolve_order_reminders(db, order.id, reminder_type="pending_order")
     db.commit()
-    db.refresh(order)
-    return order
+    loaded = (
+        db.query(Order)
+        .options(*order_query_options())
+        .filter(Order.id == order.id)
+        .first()
+    )
+    return serialize_order(loaded or order)

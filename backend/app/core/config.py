@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import List
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse, urlunparse
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,11 +22,14 @@ class Settings(BaseSettings):
     JWT_REFRESH_EXPIRE_DAYS: int = 7
 
     # CORS Origins (comma-separated list)
-    CORS_ORIGINS: str = "http://localhost:5500,http://127.0.0.1:5500"
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:3000,http://localhost:5500,http://127.0.0.1:5500"
+    )
 
     # Google Gemini AI Integration
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash"
     AI_REQUEST_PER_HOUR: int = 10
 
     model_config = SettingsConfigDict(
@@ -38,8 +42,9 @@ class Settings(BaseSettings):
     @property
     def normalized_database_url(self) -> str:
         """
-        Normalize Supabase/Render PostgreSQL connection strings for SQLAlchemy 2.0.
-        Converts legacy `postgres://` prefix to `postgresql+psycopg2://` and ensures
+        Normalize Supabase/Render PostgreSQL connection strings for SQLAlchemy 2.0 + psycopg2.
+        Converts legacy `postgres://` prefix to `postgresql+psycopg2://`, strips Prisma-only
+        query params (`pgbouncer`, `connection_limit`) that libpq rejects, and ensures
         SSL is enabled for remote Supabase hosts.
         """
         url = self.DATABASE_URL.strip()
@@ -48,12 +53,35 @@ class Settings(BaseSettings):
         elif url.startswith("postgresql://"):
             url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
 
-        # Enforce SSL automatically when connecting to Supabase cloud hosts
-        if "supabase.co" in url or "supabase.com" in url:
-            if "sslmode=" not in url:
-                separator = "&" if "?" in url else "?"
-                url = f"{url}{separator}sslmode=require"
-        return url
+        if url.startswith("sqlite"):
+            return url
+
+        # Safely URL-encode unencoded special characters (such as '@') in the DB password
+        if "://" in url:
+            scheme, rest = url.split("://", 1)
+            if "/" in rest:
+                authority, path_and_query = rest.split("/", 1)
+                path_and_query = "/" + path_and_query
+            else:
+                authority, path_and_query = rest, ""
+            if "@" in authority:
+                userinfo, hostport = authority.rsplit("@", 1)
+                if ":" in userinfo:
+                    db_user, db_pass = userinfo.split(":", 1)
+                    encoded_pass = quote(unquote(db_pass), safe="")
+                    url = f"{scheme}://{db_user}:{encoded_pass}@{hostport}{path_and_query}"
+
+        parsed = urlparse(url)
+        query_params = [
+            (k, v)
+            for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+            if k.lower() not in {"pgbouncer", "connection_limit"}
+        ]
+        has_sslmode = any(k.lower() == "sslmode" for k, _ in query_params)
+        if ("supabase.co" in url or "supabase.com" in url) and not has_sslmode:
+            query_params.append(("sslmode", "require"))
+
+        return urlunparse(parsed._replace(query=urlencode(query_params)))
 
     @property
     def cors_origin_list(self) -> List[str]:
